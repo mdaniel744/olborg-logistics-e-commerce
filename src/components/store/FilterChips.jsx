@@ -1,99 +1,72 @@
 import React from "react";
-import { X } from "lucide-react";
+import { Check, LockKeyhole } from "lucide-react";
 import { Image } from "@/components/ui/image";
 import { useLang } from "@/lib/i18n";
+import { FILTER_OPTIONS } from "@/lib/catalogResults";
 
-function Chip({ active, onClick, children, disabled, eyebrow, image }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-pressed={active}
-      className={`relative box-border inline-flex min-h-[112px] w-[104px] snap-start shrink-0 flex-col items-center justify-end border-b-[3px] px-2 pb-2 pt-1 text-center transition-[transform,background-color,border-color,box-shadow] duration-300 ease-out hover:z-10 hover:scale-[1.035] hover:shadow-[0_10px_24px_rgba(26,28,30,0.12)] motion-reduce:transform-none sm:min-h-[124px] sm:w-[138px] sm:border-b-4 sm:px-3 sm:pb-3 sm:pt-2 lg:min-h-[132px] lg:w-[156px] ${
-        active
-          ? "border-[#F5A623] bg-[#FFF0D2] text-[#1A1C1E]"
-          : "border-transparent bg-transparent text-[#1A1C1E] hover:border-[#E0A12D] hover:bg-[#FFF8EA]"
-      } ${disabled ? "cursor-default" : "cursor-pointer"}`}
-    >
-      <span className="relative h-14 w-[88px] shrink-0 sm:h-16 sm:w-28 lg:h-20 lg:w-32" aria-hidden="true">
-        <Image
-          src={image}
-          alt=""
-          width={256}
-          height={160}
-          sizes="(min-width: 1024px) 128px, (min-width: 640px) 112px, 96px"
-          className="h-full w-full object-contain drop-shadow-[0_5px_5px_rgba(26,28,30,0.22)]"
-        />
-      </span>
-      <span className="mt-0.5 min-w-0 sm:mt-1">
-        <span className={`block font-mono text-[8px] uppercase tracking-[0.13em] sm:text-[9px] sm:tracking-[0.16em] ${active ? "text-[#9A6200]" : "text-[#7A6A4C]"}`}>
-          {eyebrow}
-        </span>
-        <span className="mt-1 block whitespace-nowrap text-xs font-bold leading-none sm:text-sm">{children}</span>
-      </span>
-      {active && !disabled && <X className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-[#9A6200] sm:right-2 sm:top-2 sm:h-4 sm:w-4" />}
-    </button>
-  );
+const FILTER_IMAGES = {
+  "10ft": "10ft",
+  "20ft": "20ft",
+  "40ft": "40ft",
+  standard: "20ft",
+  high_cube: "high-cube",
+  open_side: "open-side",
+  new: "20ft",
+  used: "used",
+};
+
+export function filterLabel(group, value, t, lang) {
+  if (group === "size") return `${Number.parseInt(value, 10)} ${lang === "de" ? "Fuß" : "ft"}`;
+  if (group === "stock") return lang === "de" ? "Auf Lager" : "W magazynie";
+  return t(`common.${value}`);
 }
 
-export default function FilterChips({ size, setSize, type, setType, condition, setCondition, locked }) {
-  const { t } = useLang();
-  const toggle = (val, cur, set) => set(cur === val ? null : val);
-  const sizeImages = {
-    "10ft": "/images/filters/filter-container-10ft.png",
-    "20ft": "/images/filters/filter-container-20ft.png",
-    "40ft": "/images/filters/filter-container-40ft.png",
-  };
-  const typeImages = {
-    standard: "/images/filters/filter-container-20ft.png",
-    high_cube: "/images/filters/filter-container-high-cube.png",
-    open_side: "/images/filters/filter-container-open-side.png",
-  };
-  const conditionImages = {
-    new: "/images/filters/filter-container-20ft.png",
-    used: "/images/filters/filter-container-used.png",
-  };
+export default function FilterChips({ filters, onChange, locked = {}, compact = false }) {
+  const { lang, t } = useLang();
+  const groups = ["size", "type", "condition"];
 
   return (
-    <div className="flex w-max flex-nowrap items-stretch gap-1.5 sm:gap-2" role="group" aria-label="Filters">
-      {["10ft", "20ft", "40ft"].map((s) => (
-        <Chip
-          key={s}
-          active={size === s}
-          disabled={!!locked.size}
-          onClick={() => toggle(s, size, setSize)}
-          eyebrow={t("common.size")}
-          image={sizeImages[s]}
-        >
-          {s}
-        </Chip>
-      ))}
-      <span className="mx-1 w-px shrink-0 self-stretch bg-[#E0E2E5] sm:mx-2" aria-hidden="true" />
-      {["standard", "high_cube", "open_side"].map((ty) => (
-        <Chip
-          key={ty}
-          active={type === ty}
-          disabled={!!locked.type}
-          onClick={() => toggle(ty, type, setType)}
-          eyebrow={t("common.type")}
-          image={typeImages[ty]}
-        >
-          {t(`common.${ty}`)}
-        </Chip>
-      ))}
-      <span className="mx-1 w-px shrink-0 self-stretch bg-[#E0E2E5] sm:mx-2" aria-hidden="true" />
-      {["new", "used"].map((c) => (
-        <Chip
-          key={c}
-          active={condition === c}
-          disabled={!!locked.condition}
-          onClick={() => toggle(c, condition, setCondition)}
-          eyebrow={t("common.condition")}
-          image={conditionImages[c]}
-        >
-          {t(`common.${c}`)}
-        </Chip>
+    <div className={compact ? "space-y-6" : "grid grid-cols-[1fr_1.15fr_.8fr] divide-x divide-[#DEDCD6]"}>
+      {groups.map((group) => (
+        <fieldset key={group} className={compact ? "min-w-0" : "min-w-0 px-4 first:pl-0 last:pr-0"}>
+          <legend className="float-left mb-2.5 flex w-full items-center gap-1.5 text-[11px] font-bold uppercase tracking-[.12em] text-[#595C60]">
+            {t(`common.${group}`)}
+            {locked[group] && <LockKeyhole aria-hidden="true" className="h-3 w-3" />}
+          </legend>
+          <div className={compact ? "clear-both flex flex-wrap gap-2" : "clear-both grid auto-cols-fr grid-flow-col gap-1.5"}>
+            {FILTER_OPTIONS[group].filter((value) => !locked[group] || locked[group] === value).map((value) => {
+              const active = filters[group] === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={active}
+                  disabled={Boolean(locked[group])}
+                  onClick={() => onChange(group, active ? null : value)}
+                  className={`${compact
+                    ? "inline-flex min-h-11 items-center gap-1.5 rounded-sm border px-3 text-sm"
+                    : "relative flex min-h-[82px] flex-col items-center justify-end rounded-sm border-b-2 px-1 pb-2.5 pt-1 text-center text-xs transition-[transform,background-color] enabled:hover:scale-[1.025] motion-reduce:transform-none"}
+                    font-semibold text-[#1A1C1E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A5100] ${active
+                      ? "border-[#C58210] bg-[#FFF0D4]"
+                      : "border-transparent bg-[#F4F3F0] enabled:hover:bg-[#EEEAE2]"}`}
+                >
+                  {!compact && (
+                    <Image
+                      src={`/images/filters/filter-container-${FILTER_IMAGES[value]}.png`}
+                      alt=""
+                      width={192}
+                      height={120}
+                      sizes="92px"
+                      className="mx-auto mb-1 h-11 w-full max-w-[92px] object-contain"
+                    />
+                  )}
+                  {active && <Check aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 text-[#825200] ${compact ? "" : "absolute right-1 top-1"}`} />}
+                  {filterLabel(group, value, t, lang)}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
       ))}
     </div>
   );

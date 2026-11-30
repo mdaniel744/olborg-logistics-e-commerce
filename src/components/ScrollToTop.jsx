@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { hasStoredResultsScroll } from "@/lib/browseReturn";
 
 const getHashId = (hash) => {
   const rawId = hash.slice(1);
@@ -19,14 +20,13 @@ export default function ScrollToTop() {
   useEffect(() => {
     const hash = window.location.hash;
     if (hash) {
+      if (hasStoredResultsScroll()) return;
       const id = getHashId(hash);
       const timer = window.setTimeout(() => {
         document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
       }, 50);
       return () => window.clearTimeout(timer);
     }
-
-    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [pathname]);
 
   return null;

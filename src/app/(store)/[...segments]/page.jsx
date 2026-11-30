@@ -1,12 +1,22 @@
 import { cache } from "react";
-import { notFound, permanentRedirect, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import CategoryLanding from "@/components/store/CategoryLanding";
+import JsonLd from "@/components/store/JsonLd";
 import { getProducts } from "@/lib/supabaseCatalog";
-import { CATEGORY_LANDINGS, productPath, productRouteSegment } from "@/lib/routes";
+import { CATEGORY_LANDINGS, pathFor, productLanguagePaths, productPath, productRouteSegment } from "@/lib/routes";
 import { getCategoryContent } from "@/data/categoryContent";
+import { DELIVERY_ZONES, SITE_SETTINGS } from "@/data/catalog";
 import { GUIDES } from "@/i18n/guides";
-import { publicPageMetadata } from "@/lib/pageMetadata";
+import { localizedMetadata, publicPageMetadata } from "@/lib/pageMetadata";
 import { plainText } from "@/lib/merchantFeed";
+import { getListingProducts } from "@/lib/listingProducts";
+import { collectionMetadataState } from "@/lib/collectionMetadata";
+import { productEditorial } from "@/lib/productEditorial";
+import { productStructuredData } from "@/lib/productStructuredData";
+import { breadcrumbStructuredData, businessStructuredData, guideStructuredData, homeBreadcrumb, productBreadcrumbs } from "@/lib/seoStructuredData";
+import { publicIndexingEnabled, siteOrigin } from "@/lib/siteUrl";
+import { checkoutReadiness } from "@/lib/checkoutReadiness";
+import { variantGross } from "@/lib/vat";
 import AboutPage from "@/features/storefront/AboutPage";
 import CartPage from "@/features/storefront/CartPage";
 import Checkout from "@/features/storefront/Checkout";
@@ -20,15 +30,16 @@ import OrderConfirmation from "@/features/storefront/OrderConfirmation";
 import PolicyPage from "@/features/storefront/PolicyPage";
 import ProductDetail from "@/features/storefront/ProductDetail";
 import QuotePage from "@/features/storefront/QuotePage";
+import SavedPage from "@/features/storefront/SavedPage";
 import Shop from "@/features/storefront/Shop";
 
 // Dedupe the catalogue across metadata and rendering during the same server request.
-const getCachedProducts = cache(getProducts);
+const getCachedProducts = cache((strict = false) => getProducts({ strict }));
 
 const staticRoutes = {
   de: { component: Home, title: "Seecontainer kaufen" },
-  kontenery: { component: Shop, title: "Kontenery na sprzedaż", description: "Nowe i używane kontenery 10, 20 i 40 stóp — Standard, High Cube i Open Side, z dostawą w Polsce i Niemczech." },
-  "de/container": { component: Shop, title: "Container kaufen", description: "Neue und gebrauchte Container in 10, 20 und 40 Fuß — Standard, High Cube und Open Side, mit Lieferung in Polen und Deutschland." },
+  kontenery: { component: Shop, title: "Kontenery na sprzedaż" },
+  "de/container": { component: Shop, title: "Container kaufen" },
   dostawa: { component: DeliveryPage, title: "Dostawa kontenerów" },
   "de/lieferung": { component: DeliveryPage, title: "Container-Lieferung" },
   poradnik: { component: GuidesPage, title: "Poradnik kontenerowy" },
@@ -39,6 +50,8 @@ const staticRoutes = {
   "de/faq": { component: FaqPage, title: "FAQ" },
   kontakt: { component: ContactPage, title: "Kontakt" },
   "de/kontakt": { component: ContactPage, title: "Kontakt" },
+  zapisane: { component: SavedPage, title: "Zapisane kontenery" },
+  "de/merkliste": { component: SavedPage, title: "Merkliste" },
   koszyk: { component: CartPage, title: "Koszyk" },
   "de/warenkorb": { component: CartPage, title: "Warenkorb" },
   zamowienie: { component: Checkout, title: "Zamówienie" },
@@ -73,9 +86,9 @@ const redirectRoutes = {
 
 function resolveRoute(segments, products) {
   const path = segments.join("/");
-  if (redirectRoutes[path]) return { type: "redirect", destination: redirectRoutes[path] };
-  if (staticRoutes[path]) return { type: "static", ...staticRoutes[path] };
-  if (policyRoutes[path]) return { type: "policy", policyKey: policyRoutes[path] };
+  if (Object.hasOwn(redirectRoutes, path)) return { type: "redirect", destination: redirectRoutes[path] };
+  if (Object.hasOwn(staticRoutes, path)) return { type: "static", ...staticRoutes[path] };
+  if (Object.hasOwn(policyRoutes, path)) return { type: "policy", policyKey: policyRoutes[path] };
 
   const landing = CATEGORY_LANDINGS.find(
     (entry) => entry.pl.slice(1) === path || entry.de.slice(1) === path
@@ -99,8 +112,9 @@ function resolveRoute(segments, products) {
     ? segments[language === "de" ? 2 : 1]
     : null;
   const slugKey = language === "de" ? "slug_de" : "slug_pl";
-  if (slug && products.some((product) => product[slugKey] === slug)) {
-    return { type: "product", slug, language };
+  const product = slug && products.find((entry) => entry[slugKey] === slug);
+  if (product) {
+    return { type: "product", slug, language, product };
   }
 
   // Preserve links already indexed or shared before the product namespace was
@@ -126,69 +140,125 @@ function resolveRoute(segments, products) {
   return null;
 }
 
-export async function generateMetadata({ params }) {
-  const { segments = [] } = await params;
-  const contentRoute = resolveRoute(segments, []);
-  const products = contentRoute ? [] : await getCachedProducts();
-  const route = contentRoute || resolveRoute(segments, products);
-  if (!route) return {};
-  if (route.type === "product" || route.type === "legacyProduct") {
-    const product = route.product || products.find(
-      (entry) => entry[`slug_${route.language}`] === route.slug
-    );
-    return {
-      title: route.language === "de" ? product.name_de : product.name_pl,
-      description: plainText(product[`short_description_${route.language}`] || product[`description_${route.language}`]).slice(0, 170),
-      ...(product.is_demo || product.merchant_languages?.[route.language] === false
-        ? { robots: { index: false, follow: true } } : {}),
-      // ProductDetail renders canonical/hreflang in the initial HTML and keeps them
-      // attached to local swatch state. Do not duplicate those links in metadata.
-    };
-  }
-  if (route.type === "landing") {
-    const language = segments[0] === "de" ? "de" : "pl";
-    const content = getCategoryContent(route.landing.key, language);
-    return {
-      title: content?.title || "Olborg Logistics",
-      description: content?.description,
-      alternates: {
-        canonical: route.landing[language],
-        languages: { pl: route.landing.pl, de: route.landing.de },
-      },
-    };
-  }
-  const language = segments[0] === "de" ? "de" : "pl";
-  if (route.type === "guide") {
-    const guide = GUIDES.find((g) => (language === "de" ? g.slug_de : g.slug) === route.slug);
-    const languages = { pl: `/poradnik/${guide.slug}`, de: `/de/ratgeber/${guide.slug_de}` };
-    return {
-      title: guide[`title_${language}`],
-      description: plainText(guide[`body_${language}`]).replace(/[#*]/g, "").slice(0, 160),
-      alternates: { canonical: languages[language], languages },
-    };
-  }
-  return publicPageMetadata(`/${segments.join("/")}`, language) || {
-    title: route.title || "Olborg Logistics", robots: { index: false, follow: true },
+function guideInfo(guide, lang) {
+  return {
+    languages: { pl: `${pathFor("guides", "pl")}/${guide.slug}`, de: `${pathFor("guides", "de")}/${guide.slug_de}` },
+    description: guide[`summary_${lang}`] || plainText(guide[`body_${lang}`]).replace(/[#*]/g, "").slice(0, 160),
   };
 }
 
-export default async function StoreRoute({ params }) {
+export async function generateMetadata({ params, searchParams }) {
   const { segments = [] } = await params;
   const contentRoute = resolveRoute(segments, []);
-  const products = contentRoute ? [] : await getCachedProducts();
+  const products = contentRoute ? [] : await getCachedProducts(true);
+  const route = contentRoute || resolveRoute(segments, products);
+  if (!route) return {};
+  if (route.type === "redirect" || route.type === "legacyProduct") return {};
+  if (route.type === "product") {
+    const { language: lang, product } = route;
+    const { title, summary } = productEditorial(product, lang);
+    const indexable = !product.is_demo && !product.size_needs_verification && product.merchant_languages?.[lang] !== false;
+    return localizedMetadata({
+      lang, title, description: summary, canonical: productPath(product, lang),
+      languages: indexable ? productLanguagePaths(product) : undefined,
+      image: product.featured_image, imageAlt: title, indexable,
+    });
+  }
+  const lang = segments[0] === "de" ? "de" : "pl";
+  if (route.type === "landing") {
+    const category = getCategoryContent(route.landing.key, lang);
+    const state = collectionMetadataState(await searchParams, route.landing, lang);
+    return localizedMetadata({
+      lang, title: category.title, description: category.description, ...state,
+      image: category.image, imageAlt: category.imageAlt,
+    });
+  }
+  if (route.type === "guide") {
+    const guide = GUIDES.find((entry) => entry[lang === "de" ? "slug_de" : "slug"] === route.slug);
+    const { languages, description } = guideInfo(guide, lang);
+    return localizedMetadata({
+      lang, title: guide[`title_${lang}`], description, canonical: languages[lang], languages,
+      image: guide.image, imageAlt: guide[`alt_${lang}`], type: "article",
+    });
+  }
+  const path = `/${segments.join("/")}`;
+  if (route.component === Shop) {
+    const metadata = publicPageMetadata(path, lang);
+    const { canonical, languages, indexable } = collectionMetadataState(await searchParams, metadata.alternates.languages, lang);
+    return localizedMetadata({ lang, title: metadata.title, description: metadata.description, canonical, languages, indexable });
+  }
+  return publicPageMetadata(path, lang) || {
+    title: route.title || "Olborg Logistics", robots: { index: false, follow: publicIndexingEnabled },
+  };
+}
+
+export default async function StoreRoute({ params, searchParams }) {
+  const { segments = [] } = await params;
+  const contentRoute = resolveRoute(segments, []);
+  const products = contentRoute ? [] : await getCachedProducts(true);
   const route = contentRoute || resolveRoute(segments, products);
   if (!route) notFound();
 
-  if (route.type === "redirect") redirect(route.destination);
-  if (route.type === "legacyProduct") permanentRedirect(route.destination);
+  if (route.type === "redirect" || route.type === "legacyProduct") permanentRedirect(route.destination);
+
+  const lang = segments[0] === "de" ? "de" : "pl";
+  const origin = publicIndexingEnabled ? siteOrigin : null;
+
+  if (route.type === "landing" || route.component === Shop) {
+    const listing = getListingProducts(await getCachedProducts());
+    const { pageBeyondResults } = collectionMetadataState(await searchParams, route.landing || { pl: pathFor("shop", "pl"), de: pathFor("shop", "de") }, lang, listing);
+    if (pageBeyondResults) notFound();
+    return route.type === "landing"
+      ? <CategoryLanding landing={route.landing} initialProducts={listing} />
+      : <Shop initialProducts={listing} />;
+  }
 
   if (route.type === "static") {
     const Component = route.component;
+    if (Component === Home) return <Home initialProducts={getListingProducts(await getCachedProducts())} />;
     return <Component />;
   }
-  if (route.type === "policy") return <PolicyPage policyKey={route.policyKey} />;
-  if (route.type === "landing") return <CategoryLanding landing={route.landing} />;
-  if (route.type === "guide") return <GuideDetail slug={route.slug} />;
-  if (route.type === "product") return <ProductDetail slug={route.slug} initialProducts={products} />;
+  if (route.type === "policy") return (
+    <>
+      {route.policyKey === "returns" && <JsonLd data={businessStructuredData(origin, lang, { returns: true })} />}
+      <PolicyPage policyKey={route.policyKey} />
+    </>
+  );
+  if (route.type === "guide") {
+    const guide = GUIDES.find((entry) => entry[lang === "de" ? "slug_de" : "slug"] === route.slug);
+    const { languages, description } = guideInfo(guide, lang);
+    const breadcrumbs = [
+      homeBreadcrumb(lang),
+      { name: lang === "de" ? "Ratgeber" : "Poradnik", path: pathFor("guides", lang) },
+      { name: guide[`title_${lang}`], path: languages[lang] },
+    ];
+    return (
+      <>
+        <JsonLd data={guideStructuredData(guide, { lang, origin, path: languages[lang], description })} />
+        <JsonLd data={breadcrumbStructuredData(origin, breadcrumbs)} />
+        <GuideDetail slug={route.slug} />
+      </>
+    );
+  }
+  if (route.type === "product") {
+    const { product } = route;
+    const { title, summary, size } = productEditorial(product, lang);
+    const market = lang.toUpperCase();
+    const zone = DELIVERY_ZONES.find((entry) =>
+      entry.country === market && entry.active && entry.nationwide && entry.pricing_type === "flat_rate");
+    const delivery = zone && { customerCharge: zone.customer_charge };
+    const price = variantGross(product, SITE_SETTINGS, market);
+    const { ready } = checkoutReadiness({ delivery, settings: SITE_SETTINGS, market, lang });
+    const data = productStructuredData(product, {
+      lang, origin, grossPrice: price?.gross, purchasable: ready, title, description: summary,
+    });
+    return (
+      <>
+        <JsonLd data={data} />
+        {data && <JsonLd data={breadcrumbStructuredData(origin, productBreadcrumbs(product, lang, { title, size }))} />}
+        <ProductDetail slug={route.slug} initialProducts={products} />
+      </>
+    );
+  }
   notFound();
 }

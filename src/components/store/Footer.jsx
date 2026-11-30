@@ -8,7 +8,7 @@ import { pathFor, CATEGORY_LANDINGS } from "@/lib/routes";
 export default function Footer() {
   const { lang, t } = useLang();
 
-  const shopLinks = CATEGORY_LANDINGS.slice(0, 6);
+  const shopLinks = CATEGORY_LANDINGS;
   const infoLinks = [
     { label: t("nav.delivery"), key: "delivery" },
     { label: t("nav.guides"), key: "guides" },
@@ -34,6 +34,7 @@ export default function Footer() {
       standard: lang === "de" ? "Standard-Container" : "Kontenery Standard",
       openSide: lang === "de" ? "Open Side Container" : "Kontenery Open Side",
       used: lang === "de" ? "Gebrauchte Container" : "Kontenery używane",
+      new: lang === "de" ? "Neue Container" : "Nowe kontenery",
     };
     return labels[c.key] || c.key;
   };

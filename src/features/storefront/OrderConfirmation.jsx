@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useLang, usePageMeta } from "@/lib/i18n";
+import { useLang } from "@/lib/i18n";
 import { formatMoney } from "@/lib/format";
 import { pathFor } from "@/lib/routes";
 import { readLastOrder } from "@/lib/orderConfirmation";
@@ -16,7 +16,6 @@ export default function OrderConfirmation() {
   const searchParams = useSearchParams();
   const [order, setOrder] = useState(null);
   const [loaded, setLoaded] = useState(false);
-  usePageMeta(t("confirmation.title"));
 
   useEffect(() => {
     setOrder(readLastOrder());
@@ -24,14 +23,22 @@ export default function OrderConfirmation() {
   }, []);
 
   const urlNr = searchParams.get("nr");
+  const unavailable = lang === "de"
+    ? "Diese Bestellbestätigung ist in dieser Browsersitzung nicht verfügbar."
+    : "Potwierdzenie zamówienia nie jest dostępne w tej sesji przeglądarki.";
+  const orderedItems = lang === "de" ? "Bestellte Container" : "Zamówione kontenery";
   if (!loaded) {
-    return <div className="py-20 text-center text-[#6B7075]">{t("common.loading")}</div>;
+    return <div role="status" className="py-20 text-center text-[#6B7075]">{t("common.loading")}</div>;
   }
   if (!order || (urlNr && order.order_number !== urlNr)) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-20 text-center">
-        <p className="text-[#6B7075]">{t("notFound.title")}</p>
-        <Button asChild className="mt-6 bg-[#1A1C1E] rounded-none"><Link href={pathFor("home", lang)}>{t("notFound.cta")}</Link></Button>
+        <h1 className="font-heading text-3xl font-bold tracking-tight text-[#1A1C1E]">{t("confirmation.title")}</h1>
+        <p className="mt-3 text-[#6B7075]">{unavailable}</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Button asChild variant="outline"><Link href={pathFor("contact", lang)}>{t("nav.contact")}</Link></Button>
+          <Button asChild className="bg-[#F5A623] !text-[#1A1C1E] hover:bg-[#DB930D]"><Link href={pathFor("shop", lang)}>{t("common.continueShopping")}</Link></Button>
+        </div>
       </div>
     );
   }
@@ -62,6 +69,23 @@ export default function OrderConfirmation() {
         </div>
       </section>
 
+      {Array.isArray(order.items) && order.items.length > 0 && (
+        <section className="mt-6 rounded-lg border border-[#E0E2E5] bg-white">
+          <h2 className="border-b border-[#E0E2E5] px-4 py-3 font-heading font-bold text-[#1A1C1E]">{orderedItems}</h2>
+          <ul className="divide-y divide-[#E0E2E5]">
+            {order.items.map((item) => (
+              <li key={item.product_id} className="flex gap-3 px-4 py-3 text-sm">
+                <span className="shrink-0 tabular-nums text-[#5F656B]">{item.quantity} ×</span>
+                <div className="min-w-0 break-words">
+                  <p className="font-semibold text-[#1A1C1E]">{item[`name_${lang}`] || item.name_pl}</p>
+                  {item[`variant_label_${lang}`] && <p className="mt-0.5 text-xs leading-5 text-[#5F656B]">{item[`variant_label_${lang}`]}</p>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {order.totals && (
         <section className="bg-white border border-[#E0E2E5] mt-6 px-4 py-4">
           <dl className="space-y-2 text-sm">
@@ -87,7 +111,7 @@ export default function OrderConfirmation() {
           <a href="mailto:info@olborglogistics.com" className="font-semibold text-[#795207] hover:underline">info@olborglogistics.com</a>
         </p>
         <Button asChild variant="outline" className="mt-6 rounded-none border-[#1A1C1E]">
-          <Link href={pathFor("home", lang)}>{t("common.continueShopping")}</Link>
+          <Link href={pathFor("shop", lang)}>{t("common.continueShopping")}</Link>
         </Button>
       </div>
     </div>

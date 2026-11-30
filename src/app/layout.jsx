@@ -1,7 +1,8 @@
 import "./globals.css";
 import { Poppins } from "next/font/google";
+import { headers } from "next/headers";
 import Providers from "./providers";
-import { siteOrigin } from "@/lib/siteUrl";
+import { publicIndexingEnabled, siteOrigin } from "@/lib/siteUrl";
 
 const poppins = Poppins({
   subsets: ["latin", "latin-ext"],
@@ -15,8 +16,7 @@ export const metadata = {
   verification: {
     google: "9o4tIzR9a7JfLJj4-ALjWaXCVINi8FVPY-hBR96-Weo",
   },
-  robots: !siteOrigin || process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_USE_DEMO_PRODUCTS === "true"
-    ? { index: false, follow: false } : { index: true, follow: true },
+  robots: publicIndexingEnabled ? { index: true, follow: true } : { index: false, follow: false },
   title: {
     default: "Olborg Logistics — kontenery morskie",
     template: "%s | Olborg Logistics",
@@ -25,10 +25,11 @@ export const metadata = {
     "Nowe i używane kontenery morskie z dostawą w Polsce i Niemczech.",
 };
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  const lang = (await headers()).get("x-olborg-locale") === "de-DE" ? "de-DE" : "pl-PL";
   return (
     <html
-      lang="pl-PL"
+      lang={lang}
       className={poppins.variable}
       suppressHydrationWarning
       data-scroll-behavior="smooth"

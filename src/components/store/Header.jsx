@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronDown, Menu, X, ShoppingCart } from "lucide-react";
+import { ChevronDown, Heart, Menu, Search, X, ShoppingCart } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useLang } from "@/lib/i18n";
 import { useCart } from "@/lib/CartContext";
-import { pathFor, CATEGORY_LANDINGS } from "@/lib/routes";
+import { useSavedProducts } from "@/lib/SavedProductsContext";
+import { pathFor, catalogPath, CATEGORY_LANDINGS } from "@/lib/routes";
 import { Button } from "@/components/ui/button";
 
 const CATEGORY_LABELS = {
@@ -21,6 +23,13 @@ const CATEGORY_LABELS = {
 export default function Header() {
   const { lang, t, altPath } = useLang();
   const { count, setDrawerOpen } = useCart();
+  const { count: savedCount } = useSavedProducts();
+  const pathname = usePathname();
+  const savedLabel = lang === "de" ? "Merkliste" : "Zapisane kontenery";
+  const searchLabel = lang === "de" ? "Container suchen" : "Szukaj kontenerów";
+  const searchPath = pathname === pathFor("home", lang) || pathname === pathFor("shop", lang)
+    ? "#catalog-search"
+    : `${pathFor("shop", lang)}#catalog-search`;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileAboutOpen, setMobileAboutOpen] = useState(false);
   const [languageOpen, setLanguageOpen] = useState(false);
@@ -28,10 +37,10 @@ export default function Header() {
   const primaryNavItems = [
     { label: t("nav.home"), to: pathFor("home", lang) },
     { label: t("nav.shop"), to: pathFor("shop", lang) },
+    { label: t("nav.guides"), to: pathFor("guides", lang) },
   ];
   const aboutMenuItems = [
     { label: t("nav.delivery"), to: pathFor("delivery", lang) },
-    { label: t("nav.guides"), to: pathFor("guides", lang) },
     { label: t("nav.faq"), to: pathFor("faq", lang) },
   ];
   const languageOptions = [
@@ -51,15 +60,18 @@ export default function Header() {
     }
     // Browser translators rewrite text nodes outside React. A full document navigation
     // avoids reconciling that rewritten DOM when switching the site's own language.
-    window.location.assign(altPath(target));
+    const destination = altPath(target);
+    window.location.assign(pathname === pathFor("shop", lang)
+      ? `${destination}${window.location.search}`
+      : destination);
   };
 
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-[#E0E2E5]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex items-center justify-between h-24 md:h-28">
+      <div className="mx-auto max-w-7xl px-3 min-[370px]:px-4 sm:px-6">
+        <div className="flex min-w-0 items-center justify-between gap-1 h-[68px] md:h-20">
           <Link href={pathFor("home", lang)} className="flex items-center shrink-0" aria-label="Olborg Logistics">
-            <span className="relative block h-12 w-40 sm:h-14 sm:w-44 md:w-48 lg:w-52">
+            <span className="relative block h-10 w-[100px] min-[370px]:w-[134px] sm:h-12 sm:w-44 lg:w-40 xl:w-48">
               <Image
                 src="/images/olborg-logo-header.png"
                 alt=""
@@ -71,9 +83,9 @@ export default function Header() {
             </span>
           </Link>
 
-          <nav className="hidden lg:flex items-center gap-7" aria-label="Main">
+          <nav className="hidden lg:flex items-center gap-4 xl:gap-7" aria-label={lang === "de" ? "Hauptnavigation" : "Nawigacja główna"}>
             {primaryNavItems.map((item) => (
-              <Link key={item.to} href={item.to} className="inline-flex min-h-11 items-center text-sm font-medium text-[#3A3E42] hover:text-[#795207] transition-colors">
+              <Link key={item.to} href={item.to} aria-current={pathname === item.to ? "page" : undefined} className="inline-flex min-h-11 items-center text-sm font-medium text-[#3A3E42] hover:text-[#795207] transition-colors">
                 {item.label}
               </Link>
             ))}
@@ -101,12 +113,37 @@ export default function Header() {
                 </div>
               </div>
             </div>
-            <Link href={pathFor("contact", lang)} className="inline-flex min-h-11 items-center text-sm font-medium text-[#3A3E42] hover:text-[#795207] transition-colors">
+            <Link href={pathFor("contact", lang)} className="hidden min-h-11 items-center text-sm font-medium text-[#3A3E42] hover:text-[#795207] xl:inline-flex">
               {t("nav.contact")}
             </Link>
           </nav>
 
-          <div className="flex items-center gap-2 sm:gap-4">
+          <div className="flex shrink-0 items-center gap-0 sm:gap-1 xl:gap-2">
+            <Link
+              href={searchPath}
+              aria-label={searchLabel}
+              title={searchLabel}
+              onClick={() => {
+                setMobileOpen(false);
+                if (searchPath.startsWith("#")) {
+                  window.requestAnimationFrame(() => document.getElementById("catalog-search")?.focus({ preventScroll: true }));
+                }
+              }}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-md text-[#1A1C1E] hover:bg-[#F3F4F5] focus-visible:outline-[#8A5D08]"
+            >
+              <Search className="h-5 w-5" aria-hidden="true" />
+            </Link>
+            <Link
+              href={pathFor("saved", lang)}
+              aria-current={pathname === pathFor("saved", lang) ? "page" : undefined}
+              onClick={() => setMobileOpen(false)}
+              aria-label={savedCount ? `${savedLabel} (${savedCount})` : savedLabel}
+              title={savedLabel}
+              className="relative inline-flex h-11 w-11 items-center justify-center rounded-md text-[#1A1C1E] hover:bg-[#F3F4F5] focus-visible:outline-[#8A5D08]"
+            >
+              <Heart className="h-5 w-5" aria-hidden="true" />
+              {savedCount > 0 && <span aria-hidden="true" className="absolute right-0 top-0 min-w-[18px] rounded-full bg-[#F5A623] px-1 text-center text-[10px] font-bold text-[#1A1C1E]">{savedCount}</span>}
+            </Link>
             <div
               className="relative hidden lg:block"
               onBlur={(event) => {
@@ -151,12 +188,12 @@ export default function Header() {
             >
               <ShoppingCart className="w-5 h-5" />
               {count > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 bg-[#F5A623] text-white text-[10px] font-mono font-bold w-4.5 h-4.5 min-w-[18px] min-h-[18px] flex items-center justify-center">
+                <span aria-hidden="true" className="absolute right-0 top-0 min-w-[18px] rounded-full bg-[#F5A623] px-1 text-center text-[10px] font-bold text-[#1A1C1E]">
                   {count}
                 </span>
               )}
             </button>
-            <Button asChild className="hidden md:inline-flex bg-[#F5A623] hover:bg-[#DB930D] text-[#1A1C1E] rounded-none font-semibold">
+            <Button asChild className="hidden md:inline-flex bg-[#F5A623] hover:bg-[#DB930D] text-[#1A1C1E] font-semibold">
               <Link href={pathFor("quote", lang)}>{t("nav.quoteCta")}</Link>
             </Button>
             <button
@@ -175,7 +212,7 @@ export default function Header() {
       </div>
 
       {mobileOpen && (
-        <nav className="lg:hidden border-t border-[#E0E2E5] bg-white" aria-label="Mobile">
+        <nav className="max-h-[calc(100dvh-68px)] overflow-y-auto border-t border-[#E0E2E5] bg-white lg:hidden" aria-label={lang === "de" ? "Mobile Navigation" : "Nawigacja mobilna"}>
           <div className="px-4 py-3 space-y-1">
             {primaryNavItems.map((item) => (
               <Link
@@ -260,7 +297,7 @@ export default function Header() {
             </div>
             <div className="grid grid-cols-2 gap-2 pt-2 pb-1">
               {CATEGORY_LANDINGS.slice(0, 4).map((c) => (
-                <Link key={c.key} href={c[lang]} onClick={() => setMobileOpen(false)} className="flex min-h-10 items-center text-sm text-[#5F656B] py-1">
+                <Link key={c.key} href={catalogPath(lang, c.filter)} onClick={() => setMobileOpen(false)} className="flex min-h-10 items-center text-sm text-[#5F656B] py-1">
                   → {CATEGORY_LABELS[c.key]?.[lang] || t("nav.shop")}
                 </Link>
               ))}

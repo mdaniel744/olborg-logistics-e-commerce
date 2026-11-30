@@ -32,29 +32,34 @@ export function useSettings() {
 }
 
 // Family-grouped cards for listing pages (Shop, Home, ProductCard).
-export function useProducts() {
-  const [state, setState] = useState(() => ({
-    products: cachedProductRows ? groupFamilies(cachedProductRows) : [],
-    isLoading: !cachedProductRows,
-  }));
+export function useProducts(initialProducts) {
+  const [state, setState] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const serverSeed = initialProducts?.length ? initialProducts : null;
+  const loaded = state?.attempt === attempt && state?.seed === serverSeed ? state : null;
 
   useEffect(() => {
+    if (serverSeed && attempt === 0) return;
     let cancelled = false;
-    const cacheIsStale = cachedProductRows && Date.now() - cachedProductRowsAt >= CATALOG_CACHE_TTL;
-    loadProductRows({ refresh: Boolean(cacheIsStale) })
+    loadProductRows({ refresh: attempt > 0 })
       .then((rows) => {
-        if (!cancelled) setState({ products: groupFamilies(rows), isLoading: false });
+        if (!cancelled) setState({ seed: serverSeed, attempt, products: groupFamilies(rows), error: null });
       })
       .catch((error) => {
         console.error("Failed to load products", error);
-        if (!cancelled && !cachedProductRows) setState({ products: [], isLoading: false });
+        if (!cancelled) setState({ seed: serverSeed, attempt, products: [], error });
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [serverSeed, attempt]);
 
-  return state;
+  return {
+    products: loaded?.products ?? serverSeed ?? [],
+    isLoading: !loaded && (!serverSeed || attempt > 0),
+    error: loaded?.error,
+    retry: () => setAttempt((value) => value + 1),
+  };
 }
 
 // Flat rows — each is its own real, independently-routable product page.

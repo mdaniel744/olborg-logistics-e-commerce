@@ -1,4 +1,6 @@
 import { productPath } from "./routes.js";
+import { imageUrl, productImageUrls } from "./seoMedia.js";
+import { grossFromNet } from "../server/pricing.js";
 
 export const plainText = (value) => String(value || "")
   .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
@@ -14,13 +16,6 @@ export const escapeXml = (value) => String(value ?? "")
 
 const tag = (key, value) => value ? `<g:${key}>${escapeXml(value)}</g:${key}>` : "";
 
-function imageUrl(image, origin) {
-  try {
-    const url = new URL(image, origin);
-    return ["https:", "http:"].includes(url.protocol) ? url.href : null;
-  } catch { return null; }
-}
-
 // Export only genuine, priced listings. A quotation is not a backorder.
 export function merchantItem(product, { lang, origin, vatRate }) {
   const net = lang === "de" ? product.price_eur_net : product.price_pln_net;
@@ -28,7 +23,7 @@ export function merchantItem(product, { lang, origin, vatRate }) {
   const name = plainText(product[`name_${lang}`]);
   const description = plainText(product[`short_description_${lang}`] || product[`description_${lang}`]);
   const image = product.featured_image && imageUrl(product.featured_image, origin);
-  if (product.is_demo || product.active === false || !product.merchant_eligible ||
+  if (product.is_demo || product.active === false || !product.merchant_eligible || product.size_needs_verification ||
       !["in_stock", "out_of_stock"].includes(product.availability) ||
       !["new", "used", "refurbished"].includes(product.condition) ||
       !Number.isFinite(net) || net <= 0 || !Number.isFinite(vatRate) ||
@@ -42,13 +37,15 @@ export function merchantItem(product, { lang, origin, vatRate }) {
   const title = [name, name.toLowerCase().includes(condition.toLowerCase()) ? null : condition, color].filter(Boolean).join(" — ");
   const gtin = /^\d{8}$|^\d{12,14}$/.test(String(product.gtin || "")) ? product.gtin : null;
   const identifiersAbsent = product.identifier_exists === false && !gtin && !product.mpn && !product.brand;
+  const additionalImages = productImageUrls(product, origin).filter((url) => url !== image).slice(0, 10);
 
   return {
     id,
     xml: "<item>" +
       tag("id", id) + tag("title", title.slice(0, 150)) + tag("description", description.slice(0, 5000)) +
       tag("link", new URL(productPath(product, lang), origin).href) + tag("image_link", image) +
-      tag("price", `${(Math.round(net * (1 + vatRate / 100) * 100) / 100).toFixed(2)} ${lang === "de" ? "EUR" : "PLN"}`) +
+      additionalImages.map((url) => tag("additional_image_link", url)).join("") +
+      tag("price", `${grossFromNet(net, vatRate).toFixed(2)} ${lang === "de" ? "EUR" : "PLN"}`) +
       tag("availability", product.availability) + tag("condition", product.condition) +
       tag("color", color) + tag("size", product.size) +
       tag("brand", product.brand) + tag("gtin", gtin) + tag("mpn", product.mpn) +

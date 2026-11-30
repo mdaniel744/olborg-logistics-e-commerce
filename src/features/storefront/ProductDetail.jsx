@@ -1,30 +1,32 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { startTransition, useEffect, useOptimistic, useState } from "react";
 import Link from "next/link";
 import { getImageProps } from "next/image";
-import { Check, Truck } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, ArrowUpRight, Check, Minus, Plus, ShoppingBag, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useLang, usePageMeta } from "@/lib/i18n";
+import { useLang } from "@/lib/i18n";
 import { useProductRows, useSettings } from "@/lib/useSettings";
 import { groupFamilies } from "@/lib/supabaseCatalog";
 import { useCart } from "@/lib/CartContext";
 import { formatMoney } from "@/lib/format";
 import { variantGross, vatLabel } from "@/lib/vat";
-import { pathFor, productPath, productSlugFromPathname, productLanguagePaths } from "@/lib/routes";
+import { CATEGORY_LANDINGS, pathFor, productPath } from "@/lib/routes";
 import PageNotFound from "@/lib/PageNotFound";
 import ProductGallery from "@/components/store/ProductGallery";
 import ProductInfoTabs from "@/components/store/ProductInfoTabs";
+import ProductBuyingDetails from "@/components/store/ProductBuyingDetails";
 import ProductCard from "@/components/store/ProductCard";
-import { siteOrigin } from "@/lib/siteUrl";
-import { productStructuredData } from "@/lib/productStructuredData";
-import { returnTransportCharge } from "@/lib/checkoutReadiness";
-import { plainText } from "@/lib/merchantFeed";
+import SaveProductButton from "@/components/store/SaveProductButton";
+import { useBrowseReturn } from "@/lib/browseReturn";
+import { productEditorial, productEditorialTitle } from "@/lib/productEditorial";
+import { productBreadcrumbs } from "@/lib/seoStructuredData";
 
 const colorLabel = (variant, lang) => {
   if (!variant?.color) return "";
   const label = lang === "de" ? variant.color_label_de : variant.color_label_pl;
-  return [label, variant.color_ral].filter(Boolean).join(" · ");
+  return [...new Set([label, variant.color_ral].filter(Boolean))].join(" · ");
 };
 
 const warmedVariantImages = new Set();
@@ -61,17 +63,18 @@ export default function ProductDetail({ slug, initialProducts }) {
   const { lang, market, currency, t, setDynamicAlt } = useLang();
   const { products, isLoading } = useProductRows(initialProducts);
   const { settings } = useSettings();
-  const { addItem } = useCart();
+  const { addItem, hydrated } = useCart();
+  const router = useRouter();
+  const requestParams = useSearchParams();
+  const returnTo = requestParams?.get("returnTo");
+  const { returnHref, returnToResults } = useBrowseReturn(returnTo, lang);
   const [quantity, setQuantity] = useState(1);
-  const [localSelection, setLocalSelection] = useState(null);
 
-  // Every variant keeps its own crawlable URL, while regular swatch clicks select from
-  // the catalogue already in memory instead of waiting for another server round trip.
+  // Preview the variant from memory while Next navigates to its landing page
+  // and replaces the server-rendered metadata and structured data.
   const routedProduct = products.find((p) => (lang === "de" ? p.slug_de : p.slug_pl) === slug);
-  const locallySelectedProduct = localSelection?.routeSlug === slug
-    ? products.find((entry) => entry.id === localSelection.productId)
-    : null;
-  const product = locallySelectedProduct || routedProduct;
+  const [selection, selectVariant] = useOptimistic(routedProduct?.id);
+  const product = products.find((entry) => entry.id === selection) || routedProduct;
   const siblings = product ? products.filter((p) => p.family_id === product.family_id) : [];
   const activeSiblings = siblings.filter((entry) => entry.active !== false);
   // Colour is the final level in the product hierarchy. Never leak a colour from
@@ -100,25 +103,6 @@ export default function ProductDetail({ slug, initialProducts }) {
   }, [product, lang, setDynamicAlt]);
 
   useEffect(() => {
-    setLocalSelection((current) => current?.routeSlug === slug ? current : null);
-  }, [slug]);
-
-  useEffect(() => {
-    const handleHistoryNavigation = () => {
-      const historySlug = productSlugFromPathname(window.location.pathname, lang);
-      const historyProduct = products.find(
-        (entry) => (lang === "de" ? entry.slug_de : entry.slug_pl) === historySlug
-      );
-      setLocalSelection(
-        historyProduct ? { productId: historyProduct.id, routeSlug: slug } : null
-      );
-    };
-
-    window.addEventListener("popstate", handleHistoryNavigation);
-    return () => window.removeEventListener("popstate", handleHistoryNavigation);
-  }, [lang, products, slug]);
-
-  useEffect(() => {
     if (!product) return undefined;
 
     const siblingImages = products
@@ -136,77 +120,67 @@ export default function ProductDetail({ slug, initialProducts }) {
     return () => window.clearTimeout(timerId);
   }, [product, products]);
 
-  usePageMeta(
-    product
-      ? (lang === "de" ? product.seo_title_de : product.seo_title_pl) ||
-          (lang === "de" ? product.name_de : product.name_pl)
-      : null,
-    product
-      ? plainText(product[`seo_description_${lang}`] || product[`short_description_${lang}`] || product[`description_${lang}`]).slice(0, 170)
-      : null
-  );
-
-  if (isLoading) return <div className="py-32 text-center text-[#6B7075]">{t("common.loading")}</div>;
+  if (isLoading) return <div role="status" className="py-32 text-center text-[#6B7075]">{t("common.loading")}</div>;
   if (!product) return <PageNotFound />;
 
   const price = product.active !== false ? variantGross(product, settings, market) : null;
-  const structuredData = productStructuredData(product, {
-    lang, origin: siteOrigin, grossPrice: price?.gross,
-    purchasable: Boolean(returnTransportCharge(settings, market, lang)),
-  });
-  const image = product.featured_image;
-  const gallery = [image, ...(product.gallery || []).filter((g) => g !== image)].filter(Boolean);
+  const editorial = productEditorial(product, lang);
+  const breadcrumb = productBreadcrumbs(product, lang, { title: editorial.title, size: editorial.size });
+  const typeCategory = product.container_type && CATEGORY_LANDINGS.find(({ filter }) => filter.type === product.container_type);
+  const gallery = [...new Set([product.featured_image, ...(product.gallery || [])].filter(Boolean))];
+  const image = gallery[0];
+  const name = editorial.title;
   const availabilityKey =
-    product.availability === "in_stock" ? "inStock" : product.availability === "on_request" ? "onRequest" : "outOfStock";
+    product.active === false ? "outOfStock" : product.availability === "in_stock" ? "inStock" : product.availability === "on_request" ? "onRequest" : "outOfStock";
+  const canBuy = Boolean(price && !product.is_demo && availabilityKey === "inStock");
+  const quoteHref = `${pathFor("quote", lang)}?${new URLSearchParams({ product: product.id, quantity: String(quantity) })}`;
+  const variantHref = (variant) => {
+    const href = productPath(variant, lang);
+    return returnTo
+      ? `${href}?${new URLSearchParams({ returnTo: returnHref })}`
+      : href;
+  };
 
   const handleAddToCart = () => {
-    if (!price || product.is_demo) return;
+    if (!canBuy || !hydrated) return;
     const colorPl = [product.color_label_pl, product.color_ral].filter(Boolean).join(" ");
     const colorDe = [product.color_label_de, product.color_ral].filter(Boolean).join(" ");
+    const types = { standard: "Standard", high_cube: "High Cube", open_side: "Open Side" };
+    const variantType = [product.size, types[product.container_type]].filter(Boolean).join(" · ");
     addItem({
       product_id: product.id,
       sku: product.sku,
-      name_pl: product.name_pl,
-      name_de: product.name_de,
-      variant_label_pl: `Stan: ${product.condition === "new" ? "Nowy" : "Używany"}${colorPl ? ` · Kolor: ${colorPl}` : ""}`,
-      variant_label_de: `Zustand: ${product.condition === "new" ? "Neu" : "Gebraucht"}${colorDe ? ` · Farbe: ${colorDe}` : ""}`,
+      name_pl: productEditorialTitle(product, "pl"),
+      name_de: productEditorialTitle(product, "de"),
+      slug_pl: product.slug_pl,
+      slug_de: product.slug_de,
+      variant_label_pl: [variantType, product.condition && `Stan: ${product.condition === "new" ? "Nowy" : "Używany"}`, colorPl && `Kolor: ${colorPl}`].filter(Boolean).join(" · "),
+      variant_label_de: [variantType, product.condition && `Zustand: ${product.condition === "new" ? "Neu" : "Gebraucht"}`, colorDe && `Farbe: ${colorDe}`].filter(Boolean).join(" · "),
       price_pln_net: product.price_pln_net,
       price_eur_net: product.price_eur_net,
       size: product.size,
+      container_type: product.container_type,
       image,
       quantity,
     });
   };
 
   const handleVariantNavigation = (event, variant, href) => {
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
-      return;
-    }
-
     event.preventDefault();
     if (variant.id === product.id) return;
-    setLocalSelection({ productId: variant.id, routeSlug: slug });
-    window.history.pushState(null, "", href);
+    startTransition(() => {
+      selectVariant(variant.id);
+      router.push(href, { scroll: false });
+    });
   };
 
   // ProductCard expects family-grouped objects (with a variants[] array), not flat rows.
-  const related = groupFamilies(products.filter((p) => p.family_id !== product.family_id)).slice(0, 4);
+  const related = groupFamilies(products.filter((entry) =>
+    entry.family_id !== product.family_id && entry.active !== false && entry.merchant_languages?.[lang] !== false
+  )).sort((a, b) => relevance(b, product, editorial.size) - relevance(a, product, editorial.size)).slice(0, 3);
 
   return (
-    <div className="max-w-7xl mx-auto px-5 sm:px-6 py-10 md:py-14">
-      {/* React hoists these links to head and owns their lifecycle across swatch changes. */}
-      <link rel="canonical" href={new URL(productPath(product, lang), siteOrigin || "http://localhost:3001").href} />
-      {Object.entries(productLanguagePaths(product)).map(([locale, path]) => (
-        <link key={locale} rel="alternate" hrefLang={locale} href={new URL(path, siteOrigin || "http://localhost:3001").href} />
-      ))}
-      {structuredData && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />}
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:py-10">
       {product.is_demo && (
         <p className="mb-6 bg-[#FFF1D5] p-4 text-sm leading-6 text-[#573D12]" role="note">
           {lang === "de"
@@ -214,52 +188,71 @@ export default function ProductDetail({ slug, initialProducts }) {
             : "Produkt demonstracyjny: cena, kolor, zdjęcia i dostępność są przykładowe, nie stanowią oferty sprzedaży. Zapytaj o aktualną ofertę kontenera."}
         </p>
       )}
-      {/* Breadcrumb */}
-      <nav className="text-sm text-[#5F656B] mb-6" aria-label="Breadcrumb">
-        <Link href={pathFor("home", lang)} className="font-medium hover:text-[#795207]">{t("nav.home")}</Link>
-        <span className="mx-2">/</span>
-        <Link href={pathFor("shop", lang)} className="font-medium hover:text-[#795207]">{t("nav.shop")}</Link>
-        <span className="mx-2">/</span>
-        <span className="text-[#1A1C1E]">{lang === "de" ? product.name_de : product.name_pl}</span>
+      <nav className="mb-2 text-xs leading-6 text-[#5F656B] sm:text-sm" aria-label={lang === "de" ? "Brotkrumennavigation" : "Ścieżka nawigacji"}>
+        <ol className="flex flex-wrap items-center gap-x-2">
+          {breadcrumb.map(({ name: crumb, path }, index) => (
+            <li key={path} className="min-w-0">
+              {index > 0 && <span className="mr-2 text-[#6B7075]" aria-hidden="true">/</span>}
+              {index === breadcrumb.length - 1
+                ? <span aria-current="page">{crumb}</span>
+                : <Link href={path} className="underline underline-offset-4 hover:text-[#795207]">{crumb}</Link>}
+            </li>
+          ))}
+        </ol>
       </nav>
+      {returnTo && <nav className="mb-4" aria-label={lang === "de" ? "Zurück zur Auswahl" : "Powrót do wyboru"}>
+        <Link href={returnHref} onNavigate={returnToResults} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#5F656B] hover:text-[#795207] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#A66B00]">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          {lang === "de" ? "Zurück zu den Ergebnissen" : "Wróć do wyników"}
+        </Link>
+      </nav>}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
-        {/* Gallery */}
-        <div className="lg:sticky lg:top-24 self-start">
-          <ProductGallery
-            images={gallery}
-            productName={`${lang === "de" ? product.name_de : product.name_pl}${product.color ? ` — ${colorLabel(product, lang)}` : ""}`}
-          />
-        </div>
-
-        {/* Configuration */}
-        <div>
-          <h1 className="font-heading text-2xl md:text-3xl font-bold tracking-tight text-[#1A1C1E]">
-            {lang === "de" ? product.name_de : product.name_pl}
-          </h1>
-          <p className="text-sm text-[#5F656B] mt-2">
-            {t("common.sku")}: {product.sku || "—"}
-            {product.size && ` · ${product.size}`}
-            {product.container_type && ` · ${t(`common.${product.container_type}`)}`}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,6fr)_minmax(0,4fr)] lg:items-start lg:gap-x-10 lg:gap-y-5">
+        <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#795207]">
+            {editorial.sizeLabel && <span>{editorial.sizeLabel}{editorial.type ? " · " : ""}</span>}
+            {typeCategory
+              ? <Link href={typeCategory[lang]} className="underline decoration-[#C7A449] underline-offset-4 hover:decoration-current">{editorial.type}</Link>
+              : editorial.type}
           </p>
-          {/* Price */}
-          <div className="mt-6 border-y border-[#E0E2E5] py-5">
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-[#1A1C1E] sm:text-3xl xl:text-4xl">{name}</h1>
+          <p className="mt-3 max-w-prose text-sm leading-6 text-[#4B5157] sm:text-base">{editorial.summary}</p>
+          {editorial.sizeNeedsVerification && (
+            <p className="mt-3 rounded-md border border-[#DDCB9F] bg-[#FFF4DD] px-3 py-2 text-sm leading-6 text-[#573D12]">
+              {lang === "de" ? "Größenangaben vor der Bestellung bestätigen." : "Potwierdź rozmiar przed złożeniem zamówienia."}{" "}
+              <Link href={quoteHref} className="font-bold underline underline-offset-4">{lang === "de" ? "Maße anfragen" : "Zapytaj o wymiary"}</Link>
+            </p>
+          )}
+          {product.sku && <p className="mt-2 text-sm text-[#5F656B]">{t("common.sku")}: {product.sku}</p>}
+        </div>
+        <div className="min-w-0 self-start lg:col-start-1 lg:row-start-1 lg:row-span-2">
+          <ProductGallery
+            key={product.id}
+            images={gallery}
+            productName={name}
+          />
+          {product.condition === "used" && <p className="mt-2 text-xs leading-5 text-[#5F656B]">{lang === "de"
+            ? "Bei gebrauchten Containern bitten Sie vor der Bestellung um aktuelle Fotos der konkreten Einheit."
+            : "Przed zamówieniem używanego kontenera poproś o aktualne zdjęcia wybranego egzemplarza."}</p>}
+        </div>
+        <div className="min-w-0 border border-[#D7DADF] bg-white p-4 sm:p-6 lg:col-start-2 lg:row-start-2">
+          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2" aria-live="polite">
             {price ? (
-              <>
-                <p className="font-heading text-3xl font-bold text-[#1A1C1E]">{formatMoney(price.gross, currency)}</p>
-                <p className="text-sm text-[#5F656B] mt-1">
+              <div>
+                <p className="font-heading text-2xl font-bold text-[#1A1C1E] sm:text-3xl">{formatMoney(price.gross, currency)}</p>
+                <p className="mt-1 text-sm text-[#5F656B]">
                   {vatLabel(lang, price.rate, "std", settings)} · {formatMoney(price.net, currency)} {t("common.netto")}
                 </p>
-                <p className="text-sm text-[#5F656B] mt-0.5">{t("product.deliveryNotIncluded")}</p>
-              </>
+                <p className="mt-0.5 text-sm text-[#5F656B]">{t("product.deliveryNotIncluded")}</p>
+              </div>
             ) : (
-              <p className="font-heading text-xl font-bold text-[#1A1C1E]">{t("common.onRequest")}</p>
+              <p className="font-heading text-xl font-bold text-[#1A1C1E]">{lang === "de" ? "Preis auf Anfrage" : "Cena na zapytanie"}</p>
             )}
-            <p className={`mt-2 inline-flex items-center gap-1.5 text-sm font-semibold ${
-              availabilityKey === "inStock" ? "text-[#2E7D32]" : availabilityKey === "onRequest" ? "text-[#795207]" : "text-red-600"
+            <p className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold ${
+              product.is_demo ? "bg-[#F5F1E7] text-[#795207]" : availabilityKey === "inStock" ? "bg-[#E9F5EE] text-[#247148]" : availabilityKey === "onRequest" ? "bg-[#FFF1D5] text-[#795207]" : "bg-[#FAECEC] text-[#9F2929]"
             }`}>
-              <span className="w-1.5 h-1.5 rounded-full bg-current" />
-              {t(`common.${availabilityKey}`)}
+              <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+              {product.is_demo ? `${t("common.demoBadge")} · ${t(`common.${availabilityKey}`)}` : t(`common.${availabilityKey}`)}
             </p>
           </div>
 
@@ -268,14 +261,14 @@ export default function ProductDetail({ slug, initialProducts }) {
               <p className="text-sm font-semibold tracking-[0.12em] uppercase text-[#4B5157] mb-2">{t("common.condition")}</p>
               <div className="flex flex-wrap gap-2" role="group" aria-label={t("common.condition")}>
                 {conditionOptions.map((conditionVariant) => {
-                  const isCurrent = conditionVariant.id === product.id;
-                  const href = productPath(conditionVariant, lang);
+                  const isCurrent = conditionVariant.condition === product.condition;
+                  const href = variantHref(isCurrent ? product : conditionVariant);
                   return (
                     <Link
                       key={conditionVariant.condition}
                       href={href}
                       prefetch={false}
-                      onClick={(event) => handleVariantNavigation(event, conditionVariant, href)}
+                      onNavigate={(event) => handleVariantNavigation(event, isCurrent ? product : conditionVariant, href)}
                       className={`px-5 py-3 border font-semibold text-sm transition-colors inline-flex items-center gap-2 ${
                         isCurrent
                           ? "border-[#1A1C1E] bg-[#1A1C1E] text-white"
@@ -291,6 +284,7 @@ export default function ProductDetail({ slug, initialProducts }) {
               </div>
             </div>
           )}
+          {conditionOptions.length === 1 && product.condition && <p className="mt-5 text-sm text-[#5F656B]">{t("common.condition")} · <strong className="text-[#1A1C1E]">{t(`common.${product.condition}`)}</strong></p>}
 
           {/* Colour selectors — scoped to the selected product criteria and condition. */}
           {colorOptions.length > 0 && (
@@ -301,34 +295,34 @@ export default function ProductDetail({ slug, initialProducts }) {
                   {colorLabel(product, lang)}
                 </span>
               </p>
-              <div className="flex flex-wrap gap-3" role="radiogroup" aria-label={t("common.color")}>
+              <div className="flex flex-wrap gap-3" role="group" aria-label={t("common.color")}>
                 {colorOptions.map((colorVariant) => {
                   const selected = product.color === colorVariant.color;
                   const label = colorLabel(colorVariant, lang);
-                  const href = productPath(colorVariant, lang);
+                  const href = variantHref(colorVariant);
+                  const unavailable = colorVariant.availability === "out_of_stock";
                   return (
                     <Link
                       key={colorVariant.color}
                       href={href}
                       prefetch={false}
-                      onClick={(event) => handleVariantNavigation(event, colorVariant, href)}
+                      onNavigate={(event) => handleVariantNavigation(event, colorVariant, href)}
                       className={`relative h-12 w-12 border bg-white p-1.5 transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623] focus-visible:ring-offset-2 ${
                         selected
                           ? "border-[#1A1C1E] shadow-[0_0_0_2px_#F5A623]"
                           : "border-[#C7CBCF] hover:border-[#1A1C1E]"
                       }`}
-                      role="radio"
-                      aria-checked={selected}
                       aria-current={selected ? "page" : undefined}
-                      aria-label={`${t("common.color")}: ${label}`}
-                      title={label}
+                      aria-label={`${t("common.color")}: ${label}${unavailable ? ` · ${t("common.outOfStock")}` : ""}`}
+                      title={`${label}${unavailable ? ` · ${t("common.outOfStock")}` : ""}`}
                     >
                       <span
-                        className="flex h-full w-full items-center justify-center border border-black/10"
+                        className="relative flex h-full w-full items-center justify-center overflow-hidden border border-black/10"
                         style={{ backgroundColor: colorVariant.color_hex, color: colorVariant.color_text }}
                         aria-hidden="true"
                       >
                         {selected && <Check className="h-4 w-4" strokeWidth={3} />}
+                        {unavailable && !selected && <span className="absolute left-[-25%] top-1/2 w-[150%] -rotate-45 border-t-2 border-white/90" />}
                       </span>
                     </Link>
                   );
@@ -343,45 +337,76 @@ export default function ProductDetail({ slug, initialProducts }) {
               : "Kolory na ekranie są orientacyjne. Wiążący jest uzgodniony kolor RAL; kontenery używane mogą mieć wyblaknięcia i ślady napraw powłoki."}
           </p>}
 
-          {/* Quantity + CTA */}
-          <div className="mt-6 flex gap-3 items-end flex-wrap">
-            <div>
-              <p className="text-sm font-semibold tracking-[0.12em] uppercase text-[#4B5157] mb-2">{t("common.quantity")}</p>
-              <div className="flex items-center border border-[#E0E2E5] bg-white h-12">
-                <button className="px-4 h-full text-lg" onClick={() => setQuantity(Math.max(1, quantity - 1))} aria-label="-">−</button>
-                <span className="font-mono w-10 text-center">{quantity}</span>
-                <button className="px-4 h-full text-lg disabled:opacity-40" onClick={() => setQuantity(Math.min(100, quantity + 1))} disabled={quantity >= 100} aria-label="+">+</button>
+          <div className="mt-6 border-t border-[#E0E2E5] pt-4">
+            <div role="group" aria-label={t("common.quantity")} className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-[#1A1C1E]">{t("common.quantity")}</span>
+              <div className="flex h-11 items-center border border-[#D7DADF] bg-white">
+                <button type="button" className="flex h-11 w-11 items-center justify-center hover:bg-[#F3F3F4] disabled:opacity-40" onClick={() => setQuantity(Math.max(1, quantity - 1))} disabled={quantity <= 1} aria-label={lang === "de" ? "Menge verringern" : "Zmniejsz ilość"}><Minus className="h-4 w-4" aria-hidden="true" /></button>
+                <output className="w-8 text-center text-sm font-semibold tabular-nums">{quantity}</output>
+                <button type="button" className="flex h-11 w-11 items-center justify-center hover:bg-[#F3F3F4] disabled:opacity-40" onClick={() => setQuantity(Math.min(100, quantity + 1))} disabled={quantity >= 100} aria-label={lang === "de" ? "Menge erhöhen" : "Zwiększ ilość"}><Plus className="h-4 w-4" aria-hidden="true" /></button>
               </div>
             </div>
-            <Button
-              onClick={handleAddToCart}
-              disabled={!price || product.is_demo || availabilityKey !== "inStock"}
-              className="bg-[#F5A623] hover:bg-[#DB930D] !text-[#1A1C1E] rounded-none font-semibold h-12 px-8 text-base flex-1 sm:flex-none"
-            >
-              {t("common.addToCart")}
-            </Button>
-            <Button asChild variant="outline" className="rounded-none border-[#1A1C1E] h-12 px-6">
-              <Link href={pathFor("quote", lang)}>{t("common.requestQuote")}</Link>
-            </Button>
+            {!canBuy && (
+              <p className="mt-3 text-sm leading-6 text-[#5F656B]">
+                {lang === "de" ? "Diese Auswahl ist nicht direkt bestellbar. Fragen Sie nach Verfügbarkeit und einem Angebot." : "Tej konfiguracji nie można zamówić bezpośrednio. Zapytaj o dostępność i wycenę."}
+              </p>
+            )}
+            <div className="mt-4 flex gap-2">
+              {canBuy ? (
+                <Button type="button" onClick={handleAddToCart} disabled={!hydrated} className="h-12 flex-1 bg-[#F5A623] px-4 text-sm font-bold !text-[#1A1C1E] hover:bg-[#DB930D] sm:text-base">
+                  <ShoppingBag className="h-4 w-4" aria-hidden="true" /> {hydrated ? t("common.addToCart") : t("common.loading")}
+                </Button>
+              ) : (
+                <Button asChild className="h-12 flex-1 bg-[#F5A623] px-4 text-sm font-bold !text-[#1A1C1E] hover:bg-[#DB930D] sm:text-base">
+                  <Link href={quoteHref}>{t("common.requestQuote")} <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></Link>
+                </Button>
+              )}
+              <SaveProductButton product={product} className="h-12 w-12 shrink-0" />
+            </div>
+            {canBuy && <Link href={quoteHref} className="mt-3 inline-flex min-h-11 items-center gap-1.5 font-semibold text-[#795207] hover:underline">
+              {t("common.requestQuote")} <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </Link>}
           </div>
-          <p className="mt-3 text-sm leading-6 text-[#5F656B] flex items-start gap-1.5">
-            <Truck className="w-3.5 h-3.5" /> {t("product.quoteHint")}
-          </p>
+          <Link href={pathFor("delivery", lang)} className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-[#5F656B] underline decoration-[#C7CBCF] underline-offset-4 hover:text-[#795207]">
+            <Truck className="h-4 w-4 shrink-0" aria-hidden="true" /> {t("product.shippingCta")}
+          </Link>
         </div>
       </div>
 
-      <ProductInfoTabs product={product} />
+      <ProductInfoTabs product={product} editorial={editorial} />
+      <ProductBuyingDetails product={product} editorial={editorial} lang={lang} quoteHref={quoteHref} />
 
       {related.length > 0 && (
         <section className="mt-16">
-          <h2 className="font-heading text-xl font-bold text-[#1A1C1E] mb-6">{t("product.related")}</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <h2 className="font-heading text-xl font-bold text-[#1A1C1E] mb-6">{lang === "de" ? "Passende Alternativen vergleichen" : "Porównaj podobne warianty"}</h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
             {related.map((p) => (
-              <ProductCard key={p.id} product={p} />
+              <div key={p.id} className="flex min-w-0 flex-col">
+                <p className="mb-2 text-sm font-medium text-[#4B5157]">{relatedReason(p, product, editorial.size, lang)}</p>
+                <ProductCard product={p} />
+              </div>
             ))}
           </div>
         </section>
       )}
     </div>
   );
+}
+
+function relevance(item, selected, size) {
+  return Number(Boolean(size && size === item.size)) * 4
+    + Number(item.container_type === selected.container_type) * 3
+    + Number(item.variants.some((variant) => variant.condition === selected.condition))
+    + Number(item.variants.some((variant) => variant.availability === "in_stock"));
+}
+
+function relatedReason(item, selected, size, lang) {
+  const de = lang === "de";
+  if (size && size === item.size && item.container_type !== selected.container_type) {
+    return de ? "Gleiche Längenklasse, andere Bauart" : "Ta sama klasa długości, inny typ";
+  }
+  if (item.container_type === selected.container_type) {
+    return de ? "Gleiche Bauart, anderes Angebot" : "Ten sam typ, odrębna oferta";
+  }
+  return de ? "Weitere Option für Ihren Stellplatz" : "Inna konfiguracja do porównania";
 }

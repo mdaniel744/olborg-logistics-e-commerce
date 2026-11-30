@@ -289,20 +289,20 @@ export const POLICIES = {
       {
         h_pl: "Co zapisuje sklep",
         h_de: "Was der Shop speichert",
-        p_pl: "Korzystamy z pamięci przeglądarki dla koszyka, języka i ustawień prywatności. Są to mechanizmy localStorage i sessionStorage, nie wyłącznie tradycyjne cookies. Pomagają korzystać z wybranych funkcji bez ponownego podawania tych samych informacji. Te wpisy nie śledzą aktywności na innych witrynach.",
-        p_de: "Wir nutzen Browserspeicher für Warenkorb, Sprache und Datenschutzeinstellungen. Dabei handelt es sich um localStorage und sessionStorage, nicht ausschließlich um klassische Cookies. So müssen Angaben bei gewählten Funktionen nicht wiederholt eingegeben werden. Diese Einträge verfolgen keine Aktivitäten auf anderen Websites.",
+        p_pl: "Korzystamy z pamięci przeglądarki dla koszyka, listy zapisanych kontenerów, języka i ustawień prywatności. Są to mechanizmy localStorage i sessionStorage, nie wyłącznie tradycyjne cookies. Pomagają korzystać z wybranych funkcji bez ponownego podawania tych samych informacji. Te wpisy nie śledzą aktywności na innych witrynach.",
+        p_de: "Wir nutzen Browserspeicher für Warenkorb, Merkliste, Sprache und Datenschutzeinstellungen. Dabei handelt es sich um localStorage und sessionStorage, nicht ausschließlich um klassische Cookies. So müssen Angaben bei gewählten Funktionen nicht wiederholt eingegeben werden. Diese Einträge verfolgen keine Aktivitäten auf anderen Websites.",
       },
       {
-        h_pl: "Koszyk, język i preferencje",
-        h_de: "Warenkorb, Sprache und Einstellungen",
-        p_pl: "olborg_cart_v1 przechowuje pozycje koszyka, olborg_lang wybór języka, a olborg_cookie_consent ustawienia prywatności i czas ich zapisania. Wpisy localStorage pozostają w używanej przeglądarce bez automatycznego terminu wygaśnięcia, do usunięcia lub zastąpienia. Wyczyszczenie danych witryny może usunąć koszyk i preferencje.",
-        p_de: "olborg_cart_v1 enthält Warenkorbpositionen, olborg_lang die Sprachwahl und olborg_cookie_consent die Datenschutzeinstellungen samt Speicherzeitpunkt. localStorage-Einträge bleiben ohne automatisches Ablaufdatum bis zum Löschen oder Ersetzen im verwendeten Browser. Beim Löschen der Websitedaten können Warenkorb und Einstellungen verloren gehen.",
+        h_pl: "Koszyk, zapisane kontenery i preferencje",
+        h_de: "Warenkorb, Merkliste und Einstellungen",
+        p_pl: "olborg_cart_v1 przechowuje pozycje koszyka, olborg_saved_products_v1 listę zapisanych wariantów, olborg_lang wybór języka, a olborg_cookie_consent ustawienia prywatności i czas ich zapisania. Lista zapisanych kontenerów pozostaje w tej przeglądarce. Wpisy localStorage nie wygasają automatycznie. Usunięcie danych witryny może wyczyścić koszyk, listę i preferencje.",
+        p_de: "olborg_cart_v1 enthält Warenkorbpositionen, olborg_saved_products_v1 die gemerkten Varianten, olborg_lang die Sprachwahl und olborg_cookie_consent die Datenschutzeinstellungen samt Speicherzeitpunkt. Die Merkliste bleibt in diesem Browser. localStorage-Einträge laufen nicht automatisch ab. Das Löschen der Websitedaten kann den Warenkorb, die Merkliste und Einstellungen entfernen.",
       },
       {
         h_pl: "Dane bieżącej sesji",
         h_de: "Daten der aktuellen Sitzung",
-        p_pl: "olborg_quote_draft_v3 zachowuje robocze zapytanie przy zmianie języka. olborg_last_order służy do pokazania ostatniego potwierdzenia zamówienia i może zawierać dane kontaktowe. Wpisy sessionStorage dotyczą sesji danej karty i zwykle znikają po jej zamknięciu, choć przeglądarka może przywrócić sesję. Na wspólnym urządzeniu po zakupach warto wyczyścić dane witryny.",
-        p_de: "olborg_quote_draft_v3 erhält einen Anfrageentwurf beim Sprachwechsel. olborg_last_order zeigt die letzte Bestellbestätigung und kann Kontaktdaten enthalten. sessionStorage gehört zur jeweiligen Tab-Sitzung und wird normalerweise beim Schließen entfernt; der Browser kann Sitzungen jedoch wiederherstellen. Auf gemeinsam genutzten Geräten empfiehlt sich das Löschen der Websitedaten nach dem Einkauf.",
+        p_pl: "olborg_quote_draft_v3 zachowuje robocze zapytanie przy zmianie języka. olborg_last_order pokazuje ostatnie potwierdzenie zamówienia i może zawierać dane kontaktowe. olborg-results-scroll-v1 przywraca pozycję przewijania po powrocie do wyników. Wpisy sessionStorage dotyczą sesji danej karty i zwykle znikają po jej zamknięciu, choć przeglądarka może przywrócić sesję. Na wspólnym urządzeniu po zakupach warto wyczyścić dane witryny.",
+        p_de: "olborg_quote_draft_v3 erhält einen Anfrageentwurf beim Sprachwechsel. olborg_last_order zeigt die letzte Bestellbestätigung und kann Kontaktdaten enthalten. olborg-results-scroll-v1 stellt die Scrollposition bei der Rückkehr zu den Ergebnissen wieder her. sessionStorage gehört zur jeweiligen Tab-Sitzung und wird normalerweise beim Schließen entfernt. Der Browser kann Sitzungen jedoch wiederherstellen. Auf gemeinsam genutzten Geräten empfiehlt sich das Löschen der Websitedaten nach dem Einkauf.",
       },
       {
         h_pl: "Analityka i reklamy",

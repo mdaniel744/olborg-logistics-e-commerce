@@ -1,11 +1,36 @@
 import { R } from "./routes.js";
+import { imageUrl } from "./seoMedia.js";
+import { publicIndexingEnabled, siteOrigin } from "./siteUrl.js";
+
+const DEFAULT_IMAGE = "/images/standard-container-one-trip-blue.webp";
+const defaultImageAlt = {
+  pl: "Niebieski kontener Standard widziany od strony drzwi czołowych",
+  de: "Blauer Standardcontainer mit Blick auf die Stirntüren",
+};
+const pageImages = {
+  home: {
+    url: "/images/industrial-container-trucks.webp",
+    pl: "Samochód ciężarowy z kontenerem na placu przeładunkowym",
+    de: "Lastwagen mit Seecontainer auf einem Umschlagplatz",
+  },
+  delivery: {
+    url: "/images/olborg-container-crane-delivery.webp",
+    pl: "Ilustracja rozładunku kontenera za pomocą żurawia samochodowego",
+    de: "Illustration einer Containerentladung mit einem Lkw-Ladekran",
+  },
+  about: {
+    url: "/images/about-olborg-container-truck.webp",
+    pl: "Ilustracja ciężarówki z kontenerem w barwach Olborg Logistics",
+    de: "Illustration eines Container-Lkw in den Farben von Olborg Logistics",
+  },
+};
 
 const content = {
   home: [
-    ["Kontenery morskie i transport", "Kontenery Standard, High Cube i Open Side. Porównaj rozmiary i stan, sprawdź ofertę Olborg Logistics oraz warunki dostawy w Polsce i Niemczech."],
-    ["Seecontainer kaufen und transportieren", "Standard-, High-Cube- und Open-Side-Container: Größen und Zustand vergleichen, Angebote von Olborg Logistics und Lieferung in Polen und Deutschland prüfen."],
+    ["Sprzedaż i transport kontenerów morskich", "Olborg Logistics sprzedaje kontenery morskie i organizuje ich dostawę w Polsce oraz do Niemiec. Sprawdź ofertę dla firm i klientów prywatnych."],
+    ["Seecontainer kaufen und liefern lassen", "Olborg Logistics verkauft Seecontainer an Firmen und Privatkunden und organisiert die Lieferung nach Deutschland und Polen. Lernen Sie unser Angebot kennen."],
   ],
-  shop: [["Kontenery na sprzedaż", "Przeglądaj kontenery według rozmiaru, typu, stanu i koloru. Sprawdź cenę wybranego wariantu, dane techniczne oraz dostawę."], ["Container kaufen", "Container nach Größe, Bauart, Zustand und Farbe auswählen. Prüfen Sie Variantenpreise, technische Angaben und Liefermöglichkeiten."]],
+  shop: [["Katalog nowych i używanych kontenerów", "Porównaj oferty kontenerów 10, 20 i 40 stóp. Filtruj według rozmiaru, typu i stanu, a następnie sprawdź cenę i dostępność wybranego wariantu."], ["Containerkatalog mit Preisen und Varianten", "Vergleichen Sie neue und gebrauchte Container in 10, 20 und 40 Fuß. Filtern Sie nach Größe, Bauart und Zustand und prüfen Sie Preise und Verfügbarkeit."]],
   delivery: [["Dostawa kontenerów w Polsce i do Niemiec", "Stała stawka oraz przewidywany czas dostawy: około 3–7 dni w Polsce i 4–9 dni do Niemiec. Sprawdź warunki dojazdu i przygotowania miejsca."], ["Container-Lieferung in Polen und Deutschland", "Feste Versandkosten und voraussichtliche Lieferzeit: etwa 3–7 Tage in Polen und 4–9 Tage nach Deutschland. Zufahrt und Standort richtig vorbereiten."]],
   guides: [["Poradnik kontenerowy", "Praktyczne poradniki: wymiary kontenerów, Standard a High Cube, stan One Trip i używany oraz przygotowanie terenu do dostawy."], ["Container-Ratgeber", "Praktische Informationen zu Containermaßen, Standard und High Cube, One Trip und gebrauchten Containern sowie zur Vorbereitung der Lieferung."]],
   about: [["O Olborg Logistics", "Poznaj Olborg Logistics — polską firmę oferującą kontenery i organizację dostaw dla klientów w Polsce i Niemczech."], ["Über Olborg Logistics", "Olborg Logistics: ein Unternehmen aus Polen für Containerangebote und die Organisation von Lieferungen nach Polen und Deutschland."]],
@@ -22,9 +47,38 @@ const content = {
 
 export const PUBLIC_PAGE_KEYS = Object.keys(content);
 
+export function localizedMetadata({
+  lang, title, description, canonical, languages, image, imageAlt,
+  type = "website", indexable = true,
+}) {
+  const socialImage = imageUrl(image || DEFAULT_IMAGE, siteOrigin || "http://localhost:3001");
+  const socialAlt = image ? imageAlt || title : defaultImageAlt[lang];
+  const socialTitle = `${title} | Olborg Logistics`;
+  return {
+    title,
+    description,
+    alternates: { canonical, ...(languages && Object.keys(languages).length ? { languages } : {}) },
+    robots: publicIndexingEnabled
+      ? { index: indexable, follow: true, ...(indexable ? { "max-image-preview": "large" } : {}) }
+      : { index: false, follow: false },
+    openGraph: {
+      title: socialTitle,
+      description,
+      url: canonical,
+      siteName: "Olborg Logistics",
+      locale: lang === "de" ? "de_DE" : "pl_PL",
+      ...(languages?.[lang === "de" ? "pl" : "de"] ? { alternateLocale: lang === "de" ? "pl_PL" : "de_DE" } : {}),
+      type,
+      ...(socialImage ? { images: [{ url: socialImage, alt: socialAlt }] } : {}),
+    },
+    twitter: { card: "summary_large_image", title: socialTitle, description, ...(socialImage ? { images: [{ url: socialImage, alt: socialAlt }] } : {}) },
+  };
+}
+
 export function publicPageMetadata(path, lang) {
   const key = PUBLIC_PAGE_KEYS.find((key) => R[key][lang] === path);
   if (!key) return null;
   const [title, description] = content[key][lang === "de" ? 1 : 0];
-  return { title, description, alternates: { canonical: R[key][lang], languages: R[key] } };
+  const image = pageImages[key];
+  return localizedMetadata({ lang, title, description, canonical: R[key][lang], languages: R[key], image: image?.url, imageAlt: image?.[lang] });
 }

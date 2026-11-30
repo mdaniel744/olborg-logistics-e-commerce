@@ -7,6 +7,7 @@ export const R = {
   about: { pl: "/o-nas", de: "/de/ueber-uns" },
   faq: { pl: "/faq", de: "/de/faq" },
   contact: { pl: "/kontakt", de: "/de/kontakt" },
+  saved: { pl: "/zapisane", de: "/de/merkliste" },
   cart: { pl: "/koszyk", de: "/de/warenkorb" },
   checkout: { pl: "/zamowienie", de: "/de/kasse" },
   confirmation: { pl: "/potwierdzenie", de: "/de/bestellbestaetigung" },
@@ -63,6 +64,14 @@ export const CATEGORY_LANDINGS = [
 
 export function pathFor(key, lang) {
   return R[key] ? R[key][lang] : lang === "de" ? "/de" : "/";
+}
+
+export function catalogPath(lang, { q, size, type, condition, stock, sort, page } = {}) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries({ q, size, typ: type, condition, stock, sort, page })) {
+    if (value) query.set(key, value);
+  }
+  return query.size ? `${pathFor("shop", lang)}?${query}` : pathFor("shop", lang);
 }
 
 // Static alternate-language path for the current pathname (dynamic pages set their own)

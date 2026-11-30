@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { Image } from "@/components/ui/image";
 import { Button } from "@/components/ui/button";
-import { useLang, usePageMeta } from "@/lib/i18n";
+import { useLang } from "@/lib/i18n";
 import { pathFor } from "@/lib/routes";
 
 const ABOUT_IMAGE = "/images/about-olborg-container-truck.webp";
@@ -99,7 +99,6 @@ const CONTENT = {
 export default function AboutPage() {
   const { lang, t } = useLang();
   const c = CONTENT[lang];
-  usePageMeta(t("about.title"), c.heroText);
 
   return (
     <article className="max-w-6xl mx-auto px-5 sm:px-6 py-12 md:py-16">

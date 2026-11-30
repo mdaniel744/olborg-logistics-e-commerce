@@ -11,3 +11,8 @@ export function publicSiteOrigin(value = process.env.NEXT_PUBLIC_SITE_URL) {
 }
 
 export const siteOrigin = publicSiteOrigin();
+
+export const publicIndexingEnabled = Boolean(
+  siteOrigin && process.env.NODE_ENV === "production" &&
+  process.env.NEXT_PUBLIC_USE_DEMO_PRODUCTS !== "true"
+);

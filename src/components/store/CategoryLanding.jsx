@@ -2,28 +2,29 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, PackageOpen, Ruler, Truck } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, PackageOpen, Ruler, Truck } from "lucide-react";
 import { Image } from "@/components/ui/image";
 import { useLang } from "@/lib/i18n";
 import { CATEGORY_LANDINGS, pathFor } from "@/lib/routes";
 import { getCategoryContent } from "@/data/categoryContent";
+import { CATEGORY_BUYING, CATEGORY_BUYING_GUIDES } from "@/data/categoryBuying";
 import Shop from "@/features/storefront/Shop";
 
-export default function CategoryLanding({ landing }) {
+export default function CategoryLanding({ landing, initialProducts }) {
   const { lang } = useLang();
   const content = getCategoryContent(landing.key, lang);
-  const related = CATEGORY_LANDINGS.filter((entry) => entry.key !== landing.key).slice(0, 4);
+  const buying = CATEGORY_BUYING[landing.key];
+  const related = (buying?.related || []).map((key) => CATEGORY_LANDINGS.find((entry) => entry.key === key)).filter(Boolean);
 
   if (!content) return null;
 
   const labels = lang === "de"
     ? {
-        shop: "Verfügbare Container ansehen",
+        shop: "Containerangebote ansehen",
         all: "Alle Container",
         uses: "Typische Einsatzbereiche",
         planning: "Lieferung und Aufstellung planen",
         planningLead: "Diese Angaben helfen uns, Transport, Fahrzeug und Entladung passend vorzubereiten.",
-        productsEyebrow: "Angebote im Katalog",
         productsTitle: `${content.title}: Angebote vergleichen`,
         productsLead: "Vergleichen Sie Varianten, Preise und den angegebenen Verfügbarkeitsstatus. Die Filter dieser Kategorie sind vorausgewählt; Details und Lieferbedingungen finden Sie am jeweiligen Produkt.",
         faq: "Häufige Fragen",
@@ -32,12 +33,11 @@ export default function CategoryLanding({ landing }) {
         guides: "Zum Container-Ratgeber",
       }
     : {
-        shop: "Zobacz dostępne kontenery",
+        shop: "Zobacz oferty kontenerów",
         all: "Wszystkie kontenery",
         uses: "Typowe zastosowania",
         planning: "Zaplanuj dostawę i ustawienie",
         planningLead: "Te informacje pomagają nam dobrać transport, pojazd i sposób rozładunku.",
-        productsEyebrow: "Aktualna oferta",
         productsTitle: `${content.title}: porównaj oferty`,
         productsLead: "Porównaj warianty, ceny i podany status dostępności. Filtry tej kategorii są już ustawione; szczegóły oraz warunki dostawy sprawdź przy produkcie.",
         faq: "Najczęstsze pytania",
@@ -64,7 +64,16 @@ export default function CategoryLanding({ landing }) {
       />
 
       <section className="bg-[#F3F4F5]">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-5 py-12 sm:px-6 md:py-16 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 lg:py-20">
+        <div className="mx-auto max-w-7xl px-5 pt-4 sm:px-6">
+          <nav aria-label={lang === "de" ? "Brotkrümelnavigation" : "Ścieżka nawigacyjna"} className="flex flex-wrap items-center gap-2 text-sm text-[#535A61]">
+            <Link href={pathFor("home", lang)} className="underline underline-offset-4">{lang === "de" ? "Startseite" : "Strona główna"}</Link>
+            <span aria-hidden="true">/</span>
+            <Link href={pathFor("shop", lang)} className="underline underline-offset-4">{labels.all}</Link>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">{content.title}</span>
+          </nav>
+        </div>
+        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-7 px-5 py-8 sm:px-6 md:py-10 lg:grid-cols-[1fr_0.85fr] lg:gap-14">
           <div>
             <p className="font-mono text-xs uppercase tracking-[0.22em] text-[#8A5D08]">{content.eyebrow}</p>
             <h1 className="mt-4 max-w-3xl text-4xl font-bold leading-[1.08] text-[#1A1C1E] sm:text-5xl lg:text-6xl">
@@ -90,22 +99,50 @@ export default function CategoryLanding({ landing }) {
             <p className="mt-4 text-sm leading-6 text-[#666C72]">{content.specificationNote}</p>
           </div>
           <figure className="overflow-hidden bg-white">
-            <div className={`relative ${content.imageMode === "photo" ? "aspect-[4/3]" : "min-h-[300px] sm:min-h-[420px]"}`}>
+            <div className={`relative ${content.imageMode === "photo" ? "aspect-[4/3] lg:aspect-[16/10]" : "h-[210px] sm:h-[290px]"}`}>
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,#ffffff_0%,#ffffff_56%,#eceef0_100%)]" aria-hidden="true" />
               <Image
                 src={content.image}
                 alt={content.imageAlt}
                 width={1200}
                 height={820}
-                sizes="(min-width: 1024px) 54vw, 100vw"
+                sizes="(min-width: 1024px) 45vw, 100vw"
                 priority
-                className={`relative z-10 h-full w-full ${content.imageMode === "photo" ? "object-cover" : "min-h-[300px] object-contain p-5 drop-shadow-[0_18px_18px_rgba(26,28,30,0.16)] sm:min-h-[420px] sm:p-9"}`}
+                className={`relative z-10 h-full w-full ${content.imageMode === "photo" ? "object-cover" : "object-contain p-5 drop-shadow-[0_18px_18px_rgba(26,28,30,0.16)] sm:p-7"}`}
               />
             </div>
             <figcaption className="px-5 py-3 text-sm leading-6 text-[#666C72]">{content.imageCaption}</figcaption>
           </figure>
         </div>
       </section>
+
+      <section id="category-products" className="scroll-mt-28 bg-[#F7F8F9]">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 md:py-14">
+          <h2 className="text-3xl font-bold text-[#1A1C1E] md:text-4xl">{labels.productsTitle}</h2>
+          <p className="mt-3 max-w-3xl text-base leading-7 text-[#4B5157]">{labels.productsLead}</p>
+          <Shop initialProducts={initialProducts} presetFilter={landing.filter} embedded />
+        </div>
+      </section>
+
+      {buying && (
+        <section className="mx-auto max-w-7xl px-5 pt-10 sm:px-6 md:pt-14">
+          <div className="rounded-xl bg-[#FFF0D2] px-5 py-6 sm:px-7">
+            <h2 className="text-xl font-bold text-[#1A1C1E] sm:text-2xl">{buying[lang][0]}</h2>
+            <p className="mt-2 max-w-3xl leading-7 text-[#343A40]">{buying[lang][1]}</p>
+            <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+              {[buying.guide, "ile-kosztuje-kontener-morski"].map((slug) => {
+                const [germanSlug, polishLabel, germanLabel] = CATEGORY_BUYING_GUIDES[slug];
+                return (
+                  <Link key={slug} href={`${pathFor("guides", lang)}/${lang === "de" ? germanSlug : slug}`} className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-[#795207] underline underline-offset-4">
+                    <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {lang === "de" ? germanLabel : polishLabel}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-5 py-16 sm:px-6 md:py-20 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
         <div>
@@ -171,15 +208,6 @@ export default function CategoryLanding({ landing }) {
           <Link href={pathFor("quote", lang)} className="mt-8 inline-flex min-h-12 items-center gap-2 bg-[#1A1C1E] px-6 font-semibold text-white hover:bg-black">
             {lang === "de" ? "Lieferung und Angebot anfragen" : "Zapytaj o dostawę i ofertę"} <ArrowRight className="h-4 w-4" />
           </Link>
-        </div>
-      </section>
-
-      <section id="category-products" className="scroll-mt-28 bg-[#F7F8F9]">
-        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 md:py-20">
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-[#8A5D08]">{labels.productsEyebrow}</p>
-          <h2 className="mt-3 text-3xl font-bold text-[#1A1C1E] md:text-4xl">{labels.productsTitle}</h2>
-          <p className="mt-4 max-w-3xl text-lg leading-8 text-[#4B5157]">{labels.productsLead}</p>
-          <Shop presetFilter={landing.filter} embedded />
         </div>
       </section>
 

@@ -1,25 +1,26 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { applyCartPriceUpdates, cartItemKey, normalizeStoredCart } from "./cartItems";
 
 const CartContext = createContext(null);
 const STORAGE_KEY = "olborg_cart_v1";
 
 export function CartProvider({ children }) {
-  const [items, setItems] = useState([]);
+  const [{ items, lastAdded }, setCart] = useState({ items: [], lastAdded: null });
   const [hydrated, setHydrated] = useState(false);
+  const [drawerOpen, setOpen] = useState(false);
+  const drawerOpener = useRef(null);
 
   useEffect(() => {
     try {
       const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      setItems(normalizeStoredCart(stored));
+      setCart({ items: normalizeStoredCart(stored), lastAdded: null });
     } catch {
-      setItems([]);
+      // An inaccessible cart can still be used for the rest of this visit.
     }
     setHydrated(true);
   }, []);
-  const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -30,45 +31,65 @@ export function CartProvider({ children }) {
     }
   }, [items, hydrated]);
 
-  const addItem = useCallback((item) => {
-    setItems((prev) => {
-      const key = cartItemKey(item);
-      if (!key) return prev;
-      const addedQuantity = Number.isInteger(item.quantity) ? Math.min(100, Math.max(1, item.quantity)) : 1;
-      const existing = prev.find((i) => cartItemKey(i) === key);
-      if (existing) {
-        return prev.map((i) =>
-          cartItemKey(i) === key ? { ...i, quantity: Math.min(100, i.quantity + addedQuantity) } : i
-        );
-      }
-      return [...prev, { ...item, quantity: addedQuantity }];
-    });
-    setDrawerOpen(true);
+  const setDrawerOpen = useCallback((open) => {
+    if (open) drawerOpener.current = document.activeElement;
+    else setCart((current) => current.lastAdded ? { ...current, lastAdded: null } : current);
+    setOpen(open);
   }, []);
 
+  const restoreCartFocus = useCallback((event) => {
+    const target = drawerOpener.current;
+    if (!target?.isConnected || typeof target.focus !== "function") return;
+    event.preventDefault();
+    target.focus({ preventScroll: true });
+  }, []);
+
+  const addItem = useCallback((item) => {
+    const key = cartItemKey(item);
+    if (!key) return;
+    const requested = Number.isInteger(item.quantity) ? Math.min(100, Math.max(1, item.quantity)) : 1;
+    setCart((current) => {
+      const existing = current.items.find((entry) => cartItemKey(entry) === key);
+      const added = Math.min(100 - (existing?.quantity || 0), requested);
+      const lastAdded = { item, added, requested };
+      if (!added) return { ...current, lastAdded };
+
+      const updated = { ...item, quantity: (existing?.quantity || 0) + added };
+      if (existing) {
+        return { items: current.items.map((entry) => cartItemKey(entry) === key ? { ...entry, ...updated } : entry), lastAdded };
+      }
+      return { items: [...current.items, updated], lastAdded };
+    });
+    setDrawerOpen(true);
+  }, [setDrawerOpen]);
+
   const updateQuantity = useCallback((key, quantity) => {
-    setItems((prev) =>
-      quantity <= 0
-        ? prev.filter((i) => cartItemKey(i) !== key)
-        : prev.map((i) => (cartItemKey(i) === key ? { ...i, quantity: Math.min(100, quantity) } : i))
-    );
+    setCart((current) => ({
+      ...current,
+      items: quantity <= 0
+        ? current.items.filter((item) => cartItemKey(item) !== key)
+        : current.items.map((item) => cartItemKey(item) === key ? { ...item, quantity: Math.min(100, quantity) } : item),
+    }));
   }, []);
 
   const removeItem = useCallback((key) => {
-    setItems((prev) => prev.filter((i) => cartItemKey(i) !== key));
+    setCart((current) => ({
+      items: current.items.filter((item) => cartItemKey(item) !== key),
+      lastAdded: cartItemKey(current.lastAdded?.item) === key ? null : current.lastAdded,
+    }));
   }, []);
 
-  const clearCart = useCallback(() => setItems([]), []);
+  const clearCart = useCallback(() => setCart({ items: [], lastAdded: null }), []);
 
   const applyPriceUpdates = useCallback((updates, market) => {
-    setItems((prev) => applyCartPriceUpdates(prev, updates, market));
+    setCart((current) => ({ ...current, items: applyCartPriceUpdates(current.items, updates, market) }));
   }, []);
 
   const count = items.reduce((s, i) => s + i.quantity, 0);
 
   return (
     <CartContext.Provider
-      value={{ items, hydrated, addItem, updateQuantity, removeItem, clearCart, applyPriceUpdates, count, drawerOpen, setDrawerOpen }}
+      value={{ items, hydrated, addItem, updateQuantity, removeItem, clearCart, applyPriceUpdates, count, lastAdded, drawerOpen, setDrawerOpen, restoreCartFocus }}
     >
       {children}
     </CartContext.Provider>

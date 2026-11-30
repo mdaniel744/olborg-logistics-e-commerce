@@ -4,45 +4,56 @@ import React from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Image } from "@/components/ui/image";
-import { useLang, usePageMeta } from "@/lib/i18n";
-import { GUIDES } from "@/i18n/guides";
+import { useLang } from "@/lib/i18n";
+import { GUIDES, GUIDE_CLUSTERS } from "@/i18n/guides";
 import { pathFor } from "@/lib/routes";
+import BuyingComparisons from "@/components/store/BuyingComparisons";
 
 export default function GuidesPage() {
-  const { lang, t } = useLang();
-  usePageMeta(
-    t("nav.guides"),
-    lang === "de"
-      ? "Ratgeber rund um Seecontainer: Maße, Typen, Zustand, Lieferung und Stellplatzvorbereitung."
-      : "Poradnik o kontenerach morskich: wymiary, typy, stan, dostawa i przygotowanie miejsca."
-  );
+  const { lang } = useLang();
+  const german = lang === "de";
 
   return (
-    <div className="max-w-6xl mx-auto px-5 sm:px-6 py-10 md:py-14">
-      <h1 className="font-heading text-3xl md:text-4xl font-bold tracking-tight text-[#1A1C1E]">{t("nav.guides")}</h1>
-      <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {GUIDES.map((g) => {
-          const slug = lang === "de" ? g.slug_de : g.slug;
-          const title = lang === "de" ? g.title_de : g.title_pl;
-          return (
-            <Link
-              key={g.slug}
-              href={`${pathFor("guides", lang)}/${slug}`}
-              className="group overflow-hidden rounded-xl bg-white border border-[#D7DADF] hover:border-[#795207] transition-colors flex flex-col"
-            >
-              <div className="aspect-[16/9] overflow-hidden bg-[#E0E2E5]">
-                <Image src={g.image} alt={title} className="w-full h-full object-cover" />
-              </div>
-              <div className="p-5 flex-1 flex flex-col">
-                <h2 className="font-heading font-bold text-[#1A1C1E] leading-snug">{title}</h2>
-                <span className="mt-auto pt-4 text-sm font-semibold text-[#795207] inline-flex items-center gap-1">
-                  {t("common.seeDetails")} <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-                </span>
-              </div>
-            </Link>
-          );
-        })}
+    <div className="mx-auto max-w-7xl px-4 py-9 sm:px-6 md:py-14">
+      <div className="mb-7 max-w-3xl">
+        <h1 className="text-3xl font-bold tracking-tight text-[#1A1C1E] md:text-5xl">{german ? "Seecontainer-Ratgeber" : "Poradnik o kontenerach morskich"}</h1>
+        <p className="mt-3 text-base leading-7 text-[#4B5157]">{german
+          ? "Vergleichen Sie Stellfläche, Türöffnung und Zustand. Prüfen Sie anschließend Ihre Gesamtkosten, die Anfahrt und die Anforderungen an die Lagerung."
+          : "Porównaj miejsce ustawienia, otwór drzwiowy i stan kontenera. Następnie sprawdź całkowity koszt, warunki dojazdu i wymagania przechowywanego towaru."}</p>
       </div>
+      <nav aria-label={german ? "Ratgeberthemen" : "Tematy poradnika"} className="mb-8 flex flex-wrap gap-2">
+        {GUIDE_CLUSTERS.map((cluster) => (
+          <a key={cluster.id} href={`#${cluster.id}`} className="inline-flex min-h-11 items-center rounded-lg border border-[#D7DADF] bg-white px-3 text-sm font-medium text-[#795207] hover:border-[#795207]">
+            {cluster[lang]}
+          </a>
+        ))}
+      </nav>
+      <BuyingComparisons lang={lang} />
+      {GUIDE_CLUSTERS.map((cluster) => (
+        <section key={cluster.id} id={cluster.id} className="mt-10 scroll-mt-28 sm:mt-12">
+          <h2 className="text-2xl font-bold md:text-3xl">{cluster[lang]}</h2>
+          <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
+            {GUIDES.filter((guide) => guide.cluster === cluster.id).map((guide) => (
+              <Link
+                key={guide.slug}
+                href={`${pathFor("guides", lang)}/${german ? guide.slug_de : guide.slug}`}
+                className="group flex flex-col overflow-hidden rounded-xl border border-[#D7DADF] bg-white transition-colors hover:border-[#795207]"
+              >
+                <div className="aspect-[16/7] overflow-hidden bg-[#E0E2E5]">
+                  <Image src={guide.image} alt="" width={guide.imageWidth} height={guide.imageHeight} sizes="(min-width: 1280px) 605px, (min-width: 640px) 46vw, 95vw" className="h-full w-full object-cover" />
+                </div>
+                <div className="flex flex-1 items-start gap-4 p-5">
+                  <div>
+                    <h3 className="font-heading font-bold leading-snug text-[#1A1C1E]">{guide[`title_${lang}`]}</h3>
+                    <p className="mt-2 text-sm leading-6 text-[#4B5157]">{guide[`summary_${lang}`]}</p>
+                  </div>
+                  <ArrowRight aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#795207]" />
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }

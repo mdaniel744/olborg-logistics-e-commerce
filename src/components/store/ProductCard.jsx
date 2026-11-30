@@ -1,79 +1,90 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { Image } from "@/components/ui/image";
+import { useRouter } from "next/navigation";
+import { ArrowUpRight } from "lucide-react";
+import ProductGallery from "@/components/store/ProductGallery";
+import SaveProductButton from "@/components/store/SaveProductButton";
 import { useLang } from "@/lib/i18n";
 import { useSettings } from "@/lib/useSettings";
 import { formatMoney } from "@/lib/format";
 import { variantGross, vatLabel } from "@/lib/vat";
 import { productPath } from "@/lib/routes";
+import { preferredCatalogVariants } from "@/lib/catalogResults";
+import { productEditorialTitle } from "@/lib/productEditorial";
+import { CARD_PREVIEW_PHOTOS } from "@/lib/images";
 
-export default function ProductCard({ product, eager = false }) {
+export default function ProductCard({ product, eager = false, returnTo, onOpen, showAvailability = true }) {
   const { lang, market, currency, t } = useLang();
+  const router = useRouter();
   const { settings } = useSettings();
-
-  const activeVariants = (product.variants || []).filter((v) => v.active !== false);
-  const prices = activeVariants
-    .map((v) => variantGross(v, settings, market))
-    .filter(Boolean)
-    .map((p) => p.gross);
-  const minPrice = prices.length ? Math.min(...prices) : null;
-  const sample = activeVariants.length ? variantGross(activeVariants[0], settings, market) : null;
-  const to = productPath(product, lang);
-  const conditions = [...new Set(activeVariants.map((v) => v.condition))];
+  const variants = (product.variants?.length ? product.variants : [product]).filter((v) => v.active !== false);
+  const priceCandidates = preferredCatalogVariants(variants);
+  const priced = priceCandidates
+    .map((variant) => ({ variant, value: variantGross(variant, settings, market) }))
+    .filter(({ value }) => value)
+    .sort((a, b) => a.value.gross - b.value.gross);
+  const price = priced[0]?.value;
+  const representative = priced[0]?.variant || priceCandidates[0] || product;
+  const baseHref = productPath(representative, lang);
+  function openSelected(event) {
+    onOpen?.();
+    if (!returnTo) return;
+    event.preventDefault();
+    router.push(`${baseHref}?${new URLSearchParams({ returnTo })}`);
+  }
+  const name = product[`name_${lang}`] || product.name_pl;
+  const selectedName = productEditorialTitle(representative, lang) || name;
+  const images = [...new Set([representative.featured_image, ...(representative.gallery || [])].filter(Boolean))].slice(0, CARD_PREVIEW_PHOTOS);
+  const priceVaries = priced.at(-1)?.value.gross > price?.gross;
+  const availability = representative.active === false ? "outOfStock" : representative.availability === "in_stock" ? "inStock" : representative.availability === "on_request" ? "onRequest" : "outOfStock";
+  const availabilityLabel = representative.is_demo
+    ? t("common.demoBadge")
+    : representative.size_needs_verification
+      ? lang === "de" ? "Größe bitte bestätigen" : "Rozmiar do potwierdzenia"
+      : showAvailability ? t(`common.${availability}`) : null;
+  const color = representative[`color_label_${lang}`] || representative.color_ral;
+  const specLine = [representative.size, representative.container_type && t(`common.${representative.container_type}`), representative.condition && t(`common.${representative.condition}`), color].filter(Boolean).join(" · ");
 
   return (
-    <Link
-      href={to}
-      className="group rounded-xl overflow-hidden bg-white border border-[#D7DADF] hover:border-[#795207] transition-colors flex flex-col"
-    >
-      <div className="relative aspect-[4/3] overflow-hidden bg-[#E0E2E5]">
-        <Image
-          src={product.featured_image}
-          alt={lang === "de" ? product.name_de : product.name_pl}
-          loading={eager ? "eager" : "lazy"}
-          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
-        />
-        {product.is_demo && (
-          <span className="absolute top-2 left-2 bg-[#1A1C1E]/85 text-white font-mono text-[10px] px-2 py-1">
-            {t("common.demoBadge")}
-          </span>
+    <article className="group flex min-w-0 flex-col overflow-hidden border border-[#D7DADF] bg-white transition-colors hover:border-[#B98A38]">
+      <ProductGallery
+        key={representative.id}
+        images={images}
+        productName={selectedName}
+        compact
+        href={baseHref}
+        onOpen={openSelected}
+        eager={eager}
+        overlay={<SaveProductButton product={representative} className="absolute right-2 top-2 z-20 sm:right-3 sm:top-3" />}
+      />
+      <div className="flex flex-1 flex-col gap-2 p-3 sm:p-4">
+        {availabilityLabel && (
+          <p className={`flex items-center gap-1.5 text-xs font-semibold ${availability === "inStock" && !representative.is_demo && !representative.size_needs_verification ? "text-[#247148]" : "text-[#5F656B]"}`}>
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />{availabilityLabel}
+          </p>
         )}
-        {(product.size || product.container_type) && (
-          <span className="absolute bottom-2 left-2 rounded-md bg-white/95 text-xs font-semibold px-2 py-1 text-[#1A1C1E]">
-            {[product.size, product.container_type && t(`common.${product.container_type}`)]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-        )}
-      </div>
-      <div className="p-4 flex flex-col flex-1">
-        <h3 className="font-heading font-semibold text-[#1A1C1E] leading-snug">
-          {lang === "de" ? product.name_de : product.name_pl}
+        <h3 className="font-heading text-sm font-bold leading-snug text-[#1A1C1E] sm:text-base">
+          <Link href={baseHref} onNavigate={openSelected} prefetch={false} className="flex items-start justify-between gap-2 hover:text-[#795207] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#A66B00]">
+            <span>{selectedName}</span>
+            <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-[#795207]" aria-hidden="true" />
+          </Link>
         </h3>
-        <p className="text-sm text-[#5F656B] mt-1">
-          {conditions.map((c) => t(`common.${c}`)).join(" / ")}
-        </p>
-        <div className="mt-auto pt-4 flex items-end justify-between">
-          <div>
-            {minPrice !== null ? (
-              <>
-                <p className="font-heading text-lg font-bold text-[#1A1C1E]">
-                  {t("common.from")} {formatMoney(minPrice, currency)}
-                </p>
-                {sample && (
-                  <p className="text-xs leading-5 text-[#5F656B]">
-                    {vatLabel(lang, sample.rate, "std", settings)}
-                  </p>
-                )}
-              </>
-            ) : (
-              <p className="text-sm text-[#6B7075]">{t("common.onRequest")}</p>
-            )}
-          </div>
-          <ArrowRight className="w-4 h-4 text-[#A9700A] group-hover:translate-x-1 transition-transform" />
+        {specLine && <p className="text-xs leading-5 text-[#5F656B] sm:text-sm">{specLine}</p>}
+        <div className="mt-auto pt-1">
+          {price ? (
+            <>
+              <p className="font-heading text-base font-bold leading-tight text-[#1A1C1E] sm:text-xl">
+                {priceVaries && `${t("common.from")} `}{formatMoney(price.gross, currency)}
+              </p>
+              <p className="mt-0.5 text-xs leading-5 text-[#5F656B]">{vatLabel(lang, price.rate, "std", settings)}</p>
+            </>
+          ) : (
+            <p className="text-sm font-semibold text-[#1A1C1E]">{lang === "de" ? "Preis auf Anfrage" : "Cena na zapytanie"}</p>
+          )}
         </div>
       </div>
-    </Link>
+    </article>
   );
 }

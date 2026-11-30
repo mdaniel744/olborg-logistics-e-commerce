@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, Mail, Phone, Settings2 } from "lucide-react";
-import { useLang, usePageMeta } from "@/lib/i18n";
+import { useLang } from "@/lib/i18n";
 import { POLICIES } from "@/i18n/policies";
 import { pathFor } from "@/lib/routes";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,6 @@ export default function PolicyPage({ policyKey }) {
   const { lang } = useLang();
   const policy = POLICIES[policyKey];
   const title = lang === "de" ? policy.title_de : policy.title_pl;
-  usePageMeta(title);
   const isReturns = policyKey === "returns";
   const isCookies = policyKey === "cookies";
   const isTerms = policyKey === "terms";

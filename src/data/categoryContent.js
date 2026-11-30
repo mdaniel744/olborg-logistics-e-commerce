@@ -226,8 +226,8 @@ export const CATEGORY_CONTENT = {
     image: "/images/container-20.png",
     de: {
       eyebrow: "Den Begriff One Trip richtig einordnen",
-      title: "Neue Container (One Trip)",
-      description: "One Trip beschreibt einen neu hergestellten Container nach seinem ersten Transport zum Verkaufsmarkt. Vergleichen Sie Zustand und enthaltene Ausstattung.",
+      title: "Neue Seecontainer",
+      description: "Neue Seecontainer nach Länge, Türbauart und Farbe vergleichen. Wenn Ihnen One Trip wichtig ist, prüfen Sie die Angaben zur Vorgeschichte im konkreten Angebot.",
       imageAlt: "Illustration eines orangefarbenen Containers als Beispiel für One Trip",
       facts: [["One Trip","Bezeichnet die Vornutzung"],["Transportspuren möglich","Auch bei jungen Einheiten"],["Laut Produkt","Farbe und Ausstattung"]],
       introTitle: "Neu im Handel heißt nicht ohne vorherigen Umschlag",
@@ -240,8 +240,8 @@ export const CATEGORY_CONTENT = {
     },
     pl: {
       eyebrow: "Co oznacza One Trip",
-      title: "Nowe kontenery (One Trip)",
-      description: "One Trip to nowo wyprodukowany kontener po pierwszym transporcie na rynek sprzedaży. Porównaj jego stan i rzeczywiste wyposażenie.",
+      title: "Nowe kontenery morskie",
+      description: "Porównaj nowe kontenery według długości, typu drzwi i koloru. Jeśli zależy Ci na One Trip, sprawdź historię wybranego egzemplarza w ofercie.",
       imageAlt: "Ilustracja pomarańczowego kontenera jako przykład One Trip",
       facts: [["One Trip","Określa wcześniejsze użycie"],["Możliwe ślady transportu","Także w młodych jednostkach"],["Według produktu","Kolor i wyposażenie"]],
       introTitle: "Nowy w ofercie nie oznacza bez wcześniejszego przeładunku",

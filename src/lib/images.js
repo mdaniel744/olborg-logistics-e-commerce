@@ -1,3 +1,5 @@
+export const CARD_PREVIEW_PHOTOS = 4;
+
 export const IMAGES = {
   hero: "/images/hero-olborg-containers-final.webp",
   container10ft: "/images/container-10.png",

@@ -4,13 +4,12 @@ import React from "react";
 import Link from "next/link";
 import { MapPin, Package, Truck, Construction, Clock3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useLang, usePageMeta } from "@/lib/i18n";
+import { useLang } from "@/lib/i18n";
 import { pathFor } from "@/lib/routes";
 import { POLICIES } from "@/i18n/policies";
 
 export default function DeliveryPage() {
   const { lang, t } = useLang();
-  usePageMeta(t("delivery.title"), t("delivery.subtitle"));
 
   const factors = [
     { icon: MapPin, text: t("delivery.f1") },
@@ -87,6 +86,9 @@ export default function DeliveryPage() {
             </div>
           ))}
         </div>
+        <Link href={`${pathFor("guides", lang)}/${lang === "de" ? "stellplatz-vorbereiten" : "przygotowanie-miejsca"}`} className="mt-4 inline-flex min-h-11 items-center font-semibold text-[#795207] underline underline-offset-4">
+          {lang === "de" ? "Checkliste für Zufahrt und Stellplatz" : "Lista kontrolna dojazdu i miejsca ustawienia"}
+        </Link>
       </section>
 
       <section className="mt-12 max-w-3xl border-l-4 border-[#D3941B] pl-5 md:pl-8">

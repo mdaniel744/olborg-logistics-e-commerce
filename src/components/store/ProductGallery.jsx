@@ -1,158 +1,143 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import React, { useRef, useState } from "react";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, ImageOff } from "lucide-react";
 import { Image } from "@/components/ui/image";
 import { useLang } from "@/lib/i18n";
+import { productPhotoLabel } from "@/lib/productPhotoLabels";
 
-export default function ProductGallery({ images, productName }) {
-  const { t } = useLang();
-  const carouselRef = useRef(null);
-  const thumbnailRefs = useRef([]);
-  const frameRef = useRef(null);
+const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A66B00] focus-visible:ring-offset-2";
+
+export default function ProductGallery({ images, productName, compact = false, href, onOpen, eager = true, overlay }) {
+  const { lang, t } = useLang();
+  const viewport = useRef(null);
+  const thumbnails = useRef(null);
   const [activeIndex, setActiveIndex] = useState(0);
-  const imageKey = images.join("|");
+  const [failedSources, setFailedSources] = useState(() => new Set());
+  const hasMultiple = images.length > 1;
+  const imageCount = t("product.imageCount", { current: activeIndex + 1, total: images.length });
+  const label = compact ? `${t("product.galleryLabel")} · ${productName}` : t("product.galleryLabel");
+  const sizes = compact ? "(max-width: 639px) 50vw, (max-width: 1023px) 50vw, 33vw" : "(max-width: 1023px) 100vw, 50vw";
+  const photoUnavailable = lang === "de" ? "Produktfoto nicht verfügbar" : "Zdjęcie produktu niedostępne";
 
-  const goToImage = useCallback((index, behavior = "smooth") => {
-    const carousel = carouselRef.current;
-    if (!carousel || images.length === 0) return;
-
-    const nextIndex = Math.max(0, Math.min(index, images.length - 1));
-    setActiveIndex(nextIndex);
-    carousel.scrollTo({ left: nextIndex * carousel.clientWidth, behavior });
-  }, [images.length]);
-
-  useEffect(() => {
-    setActiveIndex(0);
-    carouselRef.current?.scrollTo({ left: 0, behavior: "auto" });
-  }, [imageKey]);
-
-  useEffect(() => {
-    thumbnailRefs.current[activeIndex]?.scrollIntoView({
-      behavior: "smooth",
-      block: "nearest",
-      inline: "center",
-    });
-  }, [activeIndex]);
-
-  useEffect(() => () => {
-    if (frameRef.current) cancelAnimationFrame(frameRef.current);
-  }, []);
+  const goToImage = (index) => {
+    const rail = viewport.current;
+    if (!rail || !hasMultiple) return;
+    const target = (index + images.length) % images.length;
+    rail.scrollTo({ left: target * rail.clientWidth, behavior: "instant" });
+    setActiveIndex(target);
+  };
 
   const handleScroll = () => {
-    if (frameRef.current) cancelAnimationFrame(frameRef.current);
-    frameRef.current = requestAnimationFrame(() => {
-      const carousel = carouselRef.current;
-      if (!carousel?.clientWidth) return;
-      const nextIndex = Math.round(carousel.scrollLeft / carousel.clientWidth);
-      setActiveIndex(Math.max(0, Math.min(nextIndex, images.length - 1)));
-    });
+    const rail = viewport.current;
+    if (!rail?.clientWidth) return;
+    const current = Math.min(images.length - 1, Math.max(0, Math.round(rail.scrollLeft / rail.clientWidth)));
+    setActiveIndex(current);
+    const strip = thumbnails.current;
+    const thumbnail = strip?.children[current];
+    if (thumbnail) {
+      const frame = strip.getBoundingClientRect();
+      const item = thumbnail.getBoundingClientRect();
+      if (item.left < frame.left) strip.scrollBy({ left: item.left - frame.left - 3 });
+      if (item.right > frame.right) strip.scrollBy({ left: item.right - frame.right + 3 });
+    }
   };
 
   const handleKeyDown = (event) => {
-    if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      goToImage(activeIndex - 1);
-    }
-    if (event.key === "ArrowRight") {
-      event.preventDefault();
-      goToImage(activeIndex + 1);
-    }
+    const index = { ArrowLeft: activeIndex - 1, ArrowRight: activeIndex + 1, Home: 0, End: images.length - 1 }[event.key];
+    if (!hasMultiple || index === undefined) return;
+    event.preventDefault();
+    goToImage(index);
   };
 
-  if (images.length === 0) return null;
+  const slides = images.map((src, index) => (
+    <div key={src} className="relative h-full w-full shrink-0 snap-start snap-always" aria-hidden={index !== activeIndex}>
+      {failedSources.has(src) ? (
+        <div className="flex h-full flex-col items-center justify-center gap-2 p-3 text-center text-xs text-[#5F656B]">
+          <ImageOff className="h-6 w-6" aria-hidden="true" />
+          {photoUnavailable}
+        </div>
+      ) : (
+        <Image
+          src={src}
+          alt={productPhotoLabel(src, index, productName, lang)}
+          loading={index === 0 && eager ? "eager" : "lazy"}
+          fetchPriority={!compact && index === 0 && eager ? "high" : undefined}
+          sizes={sizes}
+          className="h-full w-full select-none object-cover"
+          draggable={false}
+          onError={() => setFailedSources((current) => new Set(current).add(src))}
+        />
+      )}
+    </div>
+  ));
 
   return (
-    <div aria-label={t("product.galleryLabel")} role="region">
-      <div className="group relative overflow-hidden bg-[#E9EAEC]">
-        <div
-          ref={carouselRef}
-          className="flex aspect-[4/3] snap-x snap-mandatory overflow-x-auto scroll-smooth overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-x" }}
-          onScroll={handleScroll}
-          onKeyDown={handleKeyDown}
-          tabIndex={0}
-          aria-roledescription="carousel"
-        >
-          {images.map((src, index) => (
-            <div
-              key={`${src}-${index}`}
-              className="relative min-w-full snap-center snap-always"
-              aria-label={t("product.imageCount", { current: index + 1, total: images.length })}
-              role="group"
-              aria-roledescription="slide"
-            >
-              <Image
-                src={src}
-                alt={`${productName} — ${index + 1}`}
-                loading={index === 0 ? "eager" : "lazy"}
-                sizes="(max-width: 1023px) 100vw, 50vw"
-                className="h-full w-full select-none object-cover"
+    <div role={compact ? "group" : "region"} aria-label={label}>
+      <div className="relative bg-[#E9EAEC]">
+        {images.length === 0 ? (
+          <div className="aspect-[4/3] flex flex-col items-center justify-center gap-2 p-3 text-center text-xs text-[#5F656B]">
+            <ImageOff className="h-6 w-6" aria-hidden="true" />
+            {lang === "de" ? "Keine Produktfotos verfügbar" : "Zdjęcia produktu niedostępne"}
+          </div>
+        ) : (
+          <div
+            ref={viewport}
+            className={`flex aspect-[4/3] snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${focus} ${href ? "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-[#A66B00]" : ""}`}
+            onScroll={hasMultiple ? handleScroll : undefined}
+            onKeyDown={handleKeyDown}
+            tabIndex={!href && hasMultiple ? 0 : undefined}
+          >
+            {href ? (
+              <Link
+                href={href}
+                onNavigate={onOpen}
+                prefetch={false}
                 draggable={false}
-              />
+                aria-label={lang === "de" ? `${productName} ansehen` : `Zobacz: ${productName}`}
+                className="flex h-full w-full shrink-0 focus-visible:outline-none"
+              >
+                {slides}
+              </Link>
+            ) : slides}
+          </div>
+        )}
+        {overlay}
+        {hasMultiple && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 top-0 flex items-end justify-between gap-1 p-1.5 sm:p-3">
+            <span role="status" className={`bg-[#1A1C1E]/90 px-1.5 py-1 text-xs font-semibold tabular-nums text-white ${compact ? "self-start" : ""}`}>
+              <span className="sr-only">{imageCount}</span>
+              <span aria-hidden="true">{activeIndex + 1} / {images.length}</span>
+            </span>
+            <div className="pointer-events-auto flex gap-px bg-[#D7DADF]">
+              <button type="button" aria-label={t("product.previousImage")} onClick={() => goToImage(activeIndex - 1)}
+                className={`relative z-10 flex h-11 w-11 items-center justify-center bg-white text-[#1A1C1E] hover:bg-[#F5A623] ${focus}`}>
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <button type="button" aria-label={t("product.nextImage")} onClick={() => goToImage(activeIndex + 1)}
+                className={`relative z-10 flex h-11 w-11 items-center justify-center bg-white text-[#1A1C1E] hover:bg-[#F5A623] ${focus}`}>
+                <ChevronRight className="h-5 w-5" aria-hidden="true" />
+              </button>
             </div>
-          ))}
-        </div>
-
-        {images.length > 1 && (
-          <>
-            <button
-              type="button"
-              onClick={() => goToImage(activeIndex - 1)}
-              disabled={activeIndex === 0}
-              className="absolute left-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center bg-white/95 text-[#1A1C1E] shadow-lg transition hover:bg-[#F5A623] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-0 sm:flex sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
-              aria-label={t("product.previousImage")}
-            >
-              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => goToImage(activeIndex + 1)}
-              disabled={activeIndex === images.length - 1}
-              className="absolute right-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center bg-white/95 text-[#1A1C1E] shadow-lg transition hover:bg-[#F5A623] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-0 sm:flex sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
-              aria-label={t("product.nextImage")}
-            >
-              <ChevronRight className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <div className="pointer-events-none absolute bottom-3 right-3 bg-[#1A1C1E]/85 px-2.5 py-1 text-xs font-semibold text-white">
-              {activeIndex + 1} / {images.length}
-            </div>
-          </>
+          </div>
         )}
       </div>
-
-      {images.length > 1 && (
-        <div
-          className="mt-3 flex snap-x snap-mandatory gap-2 overflow-x-auto scroll-smooth overscroll-x-contain pb-1 [scrollbar-color:#F5A623_#E9EAEC] [scrollbar-width:thin]"
-          style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-x" }}
-          aria-label={t("product.thumbnailLabel")}
-        >
-          {images.map((src, index) => {
-            const selected = index === activeIndex;
-            return (
-              <button
-                ref={(node) => { thumbnailRefs.current[index] = node; }}
-                key={`${src}-thumbnail-${index}`}
-                type="button"
-                onClick={() => goToImage(index)}
-                className={`relative aspect-[4/3] w-24 shrink-0 snap-start overflow-hidden bg-[#E9EAEC] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623] focus-visible:ring-offset-2 sm:w-28 ${
-                  selected ? "ring-2 ring-[#F5A623] ring-offset-2" : "opacity-70 hover:opacity-100"
-                }`}
-                aria-label={t("product.chooseImage", { number: index + 1 })}
-                aria-current={selected ? "true" : undefined}
-              >
-                <Image
-                  src={src}
-                  alt=""
-                  width={224}
-                  height={168}
-                  sizes="112px"
-                  className="h-full w-full object-cover"
-                  draggable={false}
-                />
-              </button>
-            );
-          })}
+      {!compact && hasMultiple && (
+        <div ref={thumbnails} className="mt-3 flex gap-2 overflow-x-auto p-1 [scrollbar-width:thin]" aria-label={t("product.thumbnailLabel")}>
+          {images.map((src, index) => (
+            <button
+              key={src}
+              type="button"
+              onClick={() => goToImage(index)}
+              className={`aspect-[4/3] w-20 shrink-0 bg-[#E9EAEC] sm:w-24 ${focus} ${index === activeIndex ? "ring-2 ring-[#A66B00] ring-offset-2" : "opacity-75 hover:opacity-100"}`}
+              aria-label={`${t("product.chooseImage", { number: index + 1 })}: ${productPhotoLabel(src, index, productName, lang)}`}
+              aria-current={index === activeIndex ? "true" : undefined}
+            >
+              {failedSources.has(src) ? <ImageOff className="m-auto h-5 w-5 text-[#5F656B]" aria-hidden="true" />
+                : <Image src={src} alt="" width={224} height={168} sizes="96px" className="h-full w-full object-cover" draggable={false} />}
+            </button>
+          ))}
         </div>
       )}
     </div>

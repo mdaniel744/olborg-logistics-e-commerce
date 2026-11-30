@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { Phone, Mail, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useLang, usePageMeta } from "@/lib/i18n";
+import { useLang } from "@/lib/i18n";
 import { useSettings } from "@/lib/useSettings";
 import { pathFor } from "@/lib/routes";
 import SellerIdentity from "@/components/store/SellerIdentity";
@@ -12,7 +12,6 @@ import SellerIdentity from "@/components/store/SellerIdentity";
 export default function ContactPage() {
   const { lang, t } = useLang();
   const { settings } = useSettings();
-  usePageMeta(t("contact.title"), t("contact.subtitle"));
 
   const company = settings?.company || {};
   const phone = company.phone || "+48 505 611 446";

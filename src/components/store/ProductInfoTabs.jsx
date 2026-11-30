@@ -4,39 +4,22 @@ import React, { useState } from "react";
 import Link from "next/link";
 import {
   BadgeCheck,
-  Box,
   ClipboardList,
-  DoorOpen,
   FileText,
   MapPin,
-  Ruler,
-  Scale,
   Truck,
 } from "lucide-react";
 import { useLang } from "@/lib/i18n";
 import { pathFor } from "@/lib/routes";
+import { productEditorialSpecs, productGuidePath } from "@/lib/productEditorial";
 import RichTextContent from "@/components/store/RichTextContent";
 
-function SpecificationIcon({ label }) {
-  const normalized = label
-    .toLocaleLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-
-  if (/gewicht|masa|weight|ladownosc|nutzlast|payload/.test(normalized)) return <Scale aria-hidden="true" />;
-  if (/drzwi|door|tur|otwor|offnung/.test(normalized)) return <DoorOpen aria-hidden="true" />;
-  if (/pojemnosc|objetosc|volumen|volume|capacity/.test(normalized)) return <Box aria-hidden="true" />;
-  if (/dlugosc|szerokosc|wysokosc|wymiar|lange|breite|hohe|mass|length|width|height|size|rozmiar|grosse/.test(normalized)) {
-    return <Ruler aria-hidden="true" />;
-  }
-  return <ClipboardList aria-hidden="true" />;
-}
-
-export default function ProductInfoTabs({ product }) {
+export default function ProductInfoTabs({ product, editorial }) {
   const { lang, t } = useLang();
+  const de = lang === "de";
   const [activeTab, setActiveTab] = useState("specifications");
   const description = lang === "de" ? product.description_de : product.description_pl;
-  const specs = product.specs || [];
+  const specs = productEditorialSpecs(product, lang, editorial);
   const tabs = [
     { id: "specifications", label: t("product.specifications"), icon: ClipboardList },
     { id: "description", label: t("product.description"), icon: FileText },
@@ -97,31 +80,36 @@ export default function ProductInfoTabs({ product }) {
             aria-labelledby="product-tab-specifications"
           >
             <div className="mb-6 max-w-3xl">
-              <h2 className="font-heading text-xl font-bold text-[#1A1C1E] md:text-2xl">
+              <h2 id="product-specifications-heading" className="font-heading text-xl font-bold text-[#1A1C1E] md:text-2xl">
                 {t("product.specifications")}
               </h2>
-              <p className="mt-2 leading-7 text-[#5F656B]">{t("product.specificationsIntro")}</p>
+              <p className="mt-2 leading-7 text-[#5F656B]">{de
+                ? "Die Tabelle zeigt die Angaben für die gewählte Ausführung. Ungefähre Werte sind gekennzeichnet. Lassen Sie kritische Maße und Lasten vor Kauf oder Transport bestätigen."
+                : "Tabela zawiera dane katalogowe wybranego wariantu. Wartości przybliżone oznaczono. Przed zakupem lub transportem potwierdź wymiary i obciążenia istotne dla Twojego zastosowania."}</p>
             </div>
             {specs.length > 0 ? (
-              <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {specs.map((spec, index) => {
-                  const label = lang === "de" ? spec.label_de || spec.label_pl : spec.label_pl || spec.label_de;
-                  const value = lang === "de" ? spec.value_de || spec.value : spec.value_pl || spec.value;
-                  return (
-                    <div key={`${label}-${index}`} className="flex min-h-24 items-center gap-4 bg-white p-4 shadow-sm">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center bg-[#FFF1D5] text-[#A66700] [&_svg]:h-5 [&_svg]:w-5">
-                        <SpecificationIcon label={label || ""} />
-                      </div>
-                      <div className="min-w-0">
-                        <dt className="text-sm leading-5 text-[#6B7075]">{label}</dt>
-                        <dd className="mt-1 break-words font-mono text-base font-bold text-[#1A1C1E]">{value}</dd>
-                      </div>
-                    </div>
-                  );
-                })}
-              </dl>
+              <table aria-labelledby="product-specifications-heading" className="w-full table-fixed border-collapse border border-[#D7DADF] text-left text-sm leading-6">
+                <tbody className="divide-y divide-[#D7DADF]">
+                  {specs.map(([label, value]) => (
+                    <tr key={label}>
+                      <th scope="row" className="w-1/2 break-words bg-[#F2F3F4] px-3 py-2.5 align-top font-medium text-[#4B5157] sm:px-5">{label}</th>
+                      <td className="break-words bg-white px-3 py-2.5 align-top font-semibold text-[#1A1C1E] sm:px-5">{value}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             ) : (
               <p className="bg-white p-5 text-[#5F656B]">{t("product.noSpecifications")}</p>
+            )}
+            {editorial.widthVerification && (
+              <p className="mt-4 text-sm leading-6 text-[#4B5157]">{de
+                ? "Die Außenbreite dieser Ausführung muss bestätigt werden. Fragen Sie bei engem Stellplatz auch nach den Türmaßen."
+                : "Szerokość zewnętrzna tej wersji wymaga potwierdzenia. Przy ciasnym miejscu ustawienia zapytaj również o wymiary drzwi."}</p>
+            )}
+            {editorial.marking === "CSC" && (
+              <p className="mt-2 text-sm leading-6 text-[#4B5157]">{de
+                ? "Bei geplantem internationalen Transport lassen Sie sich die gültige CSC-Prüfung für die konkrete Einheit bestätigen."
+                : "Przy planowanym transporcie międzynarodowym poproś o potwierdzenie aktualnego badania CSC dla konkretnego egzemplarza."}</p>
             )}
           </div>
           <div
@@ -133,7 +121,8 @@ export default function ProductInfoTabs({ product }) {
             <h2 className="font-heading mb-5 text-xl font-bold text-[#1A1C1E] md:text-2xl">
               {t("product.description")}
             </h2>
-            <RichTextContent content={description} className="max-w-4xl" />
+            {editorial.hasEditorial ? <ProductOverview product={product} editorial={editorial} lang={lang} />
+              : <RichTextContent content={description} className="max-w-4xl" />}
           </div>
           <div
             hidden={activeTab !== "shipping"}
@@ -170,12 +159,60 @@ export default function ProductInfoTabs({ product }) {
               <Link href={pathFor("returns", lang)} className="text-sm font-semibold text-[#795207] underline-offset-4 hover:underline">
                 {t("product.returnsLink")}
               </Link>
-              <Link href={pathFor("faq", lang)} className="text-sm font-semibold text-[#795207] underline-offset-4 hover:underline">
-                FAQ
+              <Link href={productGuidePath("site", lang)} className="text-sm font-semibold text-[#795207] underline-offset-4 hover:underline">
+                {de ? "Stellplatz für die Lieferung vorbereiten" : "Jak przygotować miejsce dostawy"}
               </Link>
             </div>
           </div>
       </div>
     </section>
+  );
+}
+
+const useNotes = {
+  standard: [
+    "Przy dostępie od krótszego boku trzymaj najczęściej używane rzeczy bliżej drzwi. Jeżeli cały bok ma służyć do odbioru towaru, porównaj układ z wersją Open Side.",
+    "Bei Zugang über die Stirnseite lagern Sie häufig benötigte Gegenstände nahe den Türen. Soll die gesamte Längsseite zur Entnahme dienen, vergleichen Sie die Bauart mit Open Side.",
+  ],
+  high_cube: [
+    "Wersja High Cube daje więcej miejsca w pionie. Do wymiarów ładunku dolicz paletę, podstawę lub opakowanie. Sprawdź też prześwit na trasie dostawy, zwłaszcza pod bramą, okapem i przewodami.",
+    "Die High-Cube-Bauart bietet mehr Platz nach oben. Rechnen Sie Palette, Unterbau und Verpackung zur Ladehöhe hinzu. Prüfen Sie außerdem die freie Höhe entlang der Zufahrt, etwa unter Toren, Vordächern oder Leitungen.",
+  ],
+  open_side: [
+    "Boczny dostęp pomaga przy długich elementach i towarze grupowanym według miejsca w kontenerze. Zdjęcia pokazują układ drzwi, a przed zakupem warto ustalić szerokość wolnego otworu przy potrzebnym ustawieniu skrzydeł.",
+    "Der seitliche Zugang erleichtert die Entnahme von langen Teilen oder zonenweise gelagerter Ware. Die Fotos zeigen die Türanordnung. Lassen Sie sich die lichte Öffnung für die benötigte Flügelstellung bestätigen.",
+  ],
+};
+
+function ProductOverview({ product, editorial, lang }) {
+  const de = lang === "de";
+  const note = useNotes[product.container_type]?.[de ? 1 : 0];
+  return (
+    <div className="max-w-3xl space-y-5 text-sm leading-7 text-[#4B5157] sm:text-base">
+      {note && <p>{note}</p>}
+      <section>
+        <h3 className="font-bold text-[#1A1C1E]">{de ? "Boden und Lagerklima" : "Podłoga i warunki magazynowania"}</h3>
+        <p className="mt-1">{de
+          ? "Prüfen Sie vor der Einlagerung von schweren Geräten die Belastbarkeit des Bodens. Für feuchteempfindliche Ware planen Sie trockene Verpackung und passende Lüftung ein."
+          : "Przed wstawieniem ciężkiego sprzętu potwierdź dopuszczalne obciążenie podłogi. W przypadku towaru wrażliwego na wilgoć zaplanuj suche opakowania i odpowiednią wentylację."}</p>
+        <Link href={productGuidePath("condensation", lang)} className="mt-2 inline-block font-semibold text-[#795207] underline underline-offset-4">
+          {de ? "Kondenswasser bei der Lagerung vermeiden" : "Jak ograniczyć kondensację w kontenerze"}
+        </Link>
+      </section>
+      <section>
+        <h3 className="font-bold text-[#1A1C1E]">{de ? "Zustand vor der Bestellung prüfen" : "Sprawdź stan przed zamówieniem"}</h3>
+        <p className="mt-1">{product.condition === "used"
+          ? de ? "Prüfen Sie die laufenden Türteile, Dichtungen und den Boden der Einheit. Mögliche Gebrauchsspuren beurteilen Sie anhand aktueller Fotos und der Angaben zum konkreten Container."
+            : "Sprawdź ruchome elementy drzwi, uszczelki i podłogę. Ewentualne ślady użytkowania oceń na podstawie aktualnych zdjęć i opisu konkretnego egzemplarza."
+          : de ? "Diese Ausführung ist als neu gelistet. Falls Sie eine Einheit mit bestätigter One-Trip-Historie benötigen, fragen Sie vor der Bestellung nach den Angaben zum konkreten Container."
+            : "Ten wariant jest sprzedawany jako nowy. Jeżeli potrzebujesz egzemplarza z potwierdzoną historią One Trip, zapytaj o dane konkretnej sztuki przed zamówieniem."}</p>
+        <Link href={productGuidePath("condition", lang)} className="mt-2 inline-block font-semibold text-[#795207] underline underline-offset-4">
+          {de ? "Neu, One Trip und gebraucht vergleichen" : "Porównaj stan nowy, One Trip i używany"}
+        </Link>
+      </section>
+      {editorial.color && <p>{de
+        ? `Katalogfarbe: ${editorial.color}. Licht und Bildschirm beeinflussen die Farbwiedergabe.`
+        : `Kolor katalogowy: ${editorial.color}. Oświetlenie i ustawienia ekranu wpływają na wygląd odcienia.`}</p>}
+    </div>
   );
 }

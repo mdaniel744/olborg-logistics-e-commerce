@@ -55,19 +55,3 @@ export function LanguageProvider({ children }) {
 export function useLang() {
   return useContext(LanguageContext);
 }
-
-// Sets document title/description per page
-export function usePageMeta(title, description) {
-  useEffect(() => {
-    if (title) document.title = `${title} | Olborg Logistics`;
-    if (description) {
-      let meta = document.querySelector('meta[name="description"]');
-      if (!meta) {
-        meta = document.createElement("meta");
-        meta.setAttribute("name", "description");
-        document.head.appendChild(meta);
-      }
-      meta.setAttribute("content", description);
-    }
-  }, [title, description]);
-}

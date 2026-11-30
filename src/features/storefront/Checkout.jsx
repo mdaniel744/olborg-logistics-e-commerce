@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useLang, usePageMeta } from "@/lib/i18n";
+import { useLang } from "@/lib/i18n";
 import { useCart } from "@/lib/CartContext";
 import { cartItemKey } from "@/lib/cartItems";
 import { useProductRows, useSettings } from "@/lib/useSettings";
@@ -41,7 +41,6 @@ export default function Checkout() {
   const { settings } = useSettings();
   const { products, isLoading: checkingProducts } = useProductRows();
   const router = useRouter();
-  usePageMeta(t("checkout.title"));
 
   const [customerType, setCustomerType] = useState("private");
   const [form, setForm] = useState({
@@ -171,7 +170,22 @@ export default function Checkout() {
         }
         throw new Error(code);
       }
-      rememberOrder({ ...data, email: form.email.trim(), lang });
+      rememberOrder({
+        ...data,
+        email: form.email.trim(),
+        lang,
+        items: items.map((item) => {
+          const product = products.find((entry) => entry.id === item.product_id);
+          return {
+            product_id: item.product_id,
+            quantity: item.quantity,
+            name_de: product?.name_de || item.name_de,
+            name_pl: product?.name_pl || item.name_pl,
+            variant_label_de: item.variant_label_de,
+            variant_label_pl: item.variant_label_pl,
+          };
+        }),
+      });
       clearCart();
       router.replace(`${pathFor("confirmation", lang)}?nr=${encodeURIComponent(data.order_number)}`);
     } catch (submissionError) {

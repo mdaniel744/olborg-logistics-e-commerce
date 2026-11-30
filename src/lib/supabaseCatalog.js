@@ -1,6 +1,7 @@
 import { isSupabaseConfigured, supabase, STORE_ID } from "@/lib/supabaseClient";
 import { fetchMarketPrices } from "@/lib/marketPricing";
 import { PRODUCTS as DEMO_PRODUCTS } from "@/data/catalog";
+import { listingSize } from "@/lib/catalogDimensions";
 
 // Each products row is its own independently-crawlable page (Google Merchant requires a
 // unique landing page per listing) — siblings sharing family_id are condition variants,
@@ -326,14 +327,14 @@ function normalize(row, translationsByEntity) {
     attributes_de: translatedAttributes,
     sort_order: row.display_order ?? 0,
     created_date: row.created_at,
-    size: row.attributes?.Rozmiar || undefined,
+    ...listingSize(row.attributes?.Rozmiar, [row.name, de.name]),
     container_type: normalizeTyp(row.attributes?.Typ),
     ...color,
   };
 }
 
 // Flat list — one entry per real, independently-routable product row.
-export async function getProducts() {
+export async function getProducts({ strict = false } = {}) {
   const demoFlag = process.env.NEXT_PUBLIC_USE_DEMO_PRODUCTS;
   const demoEnabled = demoFlag === "true" || (
     demoFlag !== "false" && process.env.NODE_ENV !== "production" && !isSupabaseConfigured
@@ -348,6 +349,7 @@ export async function getProducts() {
 
   if (error) {
     console.error("Failed to load products from Supabase", error);
+    if (strict && !demoEnabled) throw new Error("The product catalogue is temporarily unavailable", { cause: error });
     return demoEnabled ? demoProductRows() : [];
   }
   if (!rows || rows.length === 0) return demoEnabled ? demoProductRows() : [];
