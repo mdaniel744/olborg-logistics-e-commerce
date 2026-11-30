@@ -285,8 +285,10 @@ function normalize(row, translationsByEntity) {
   const translatedAttributes = parseTranslatedAttributes(de.attributes) || {};
   const condition = row.condition || STAN_TO_CONDITION[row.attributes?.Stan] || null;
   const color = normalizeColor(row.attributes, de.attributes);
+  const dimensions = listingSize(row.attributes?.Rozmiar, [row.name, de.name]);
+  // Keep this listing on the quote path until the actual dimensions agree.
   const availability =
-    row.stock_quantity > 0 ? "in_stock" : row.status === "active" ? "on_request" : "out_of_stock";
+    row.stock_quantity > 0 && !dimensions.size_needs_verification ? "in_stock" : row.status === "active" ? "on_request" : "out_of_stock";
   return {
     id: row.id,
     family_id: row.family_id || row.id,
@@ -327,7 +329,7 @@ function normalize(row, translationsByEntity) {
     attributes_de: translatedAttributes,
     sort_order: row.display_order ?? 0,
     created_date: row.created_at,
-    ...listingSize(row.attributes?.Rozmiar, [row.name, de.name]),
+    ...dimensions,
     container_type: normalizeTyp(row.attributes?.Typ),
     ...color,
   };

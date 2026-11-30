@@ -1,3 +1,4 @@
+import { offerCopy } from "./offerCopy.js";
 import { pathFor } from "./routes.js";
 
 const types = {
@@ -14,63 +15,6 @@ const guideSlugs = {
   site: ["przygotowanie-miejsca", "stellplatz-vorbereiten"],
   weight: ["waga-i-ladownosc-kontenera", "seecontainer-gewicht-und-nutzlast"],
   condensation: ["kondensacja-w-kontenerze", "kondenswasser-im-seecontainer"],
-};
-
-// Uses stay specific to the geometry and condition of the listed offer. A RAL
-// number distinguishes paint colour; it supplies no structural specification.
-const offerUses = {
-  "kontenery-typu-high-cube-o-d-ugo-ci-20-st-p-ral-7016-20ft-nowy": [
-    "Rozważ ten wariant do wysokich regałów. Zmierz regał wraz z opakowaniem i porównaj go ze światłem drzwi.",
-    "Diese Variante kommt für hohe Regale infrage. Vergleichen Sie die verpackte Höhe des Regals mit der lichten Türöffnung.",
-  ],
-  "kontener-20-stopowy-ral-5010-20ft-nowy": [
-    "Do składowania narzędzi i materiałów z dojściem od krótszego boku. Przy regałach zostaw przejście do końca kontenera.",
-    "Für Werkzeuge und Material mit Zugang an der Stirnseite. Bei Regalen sollte der Gang bis zur Rückwand frei bleiben.",
-  ],
-  "20-fu-high-cube-container-verkehrsgrau": [
-    "Do magazynu, w którym liczy się wysokość nad regałami. Zmierz też miejsce nad kontenerem na całej trasie dojazdu.",
-    "Für ein Lager mit Bedarf an Regalhöhe. Prüfen Sie auch die Durchfahrtshöhe auf der gesamten Zufahrt.",
-  ],
-  "kontenery-typu-high-cube-o-d-ugo-ci-20-st-p-ral-5013-20ft-nowy": [
-    "Dodatkowa wysokość przydaje się przy wysokich opakowaniach. Przy załadunku zmierz towar razem z paletą.",
-    "Die zusätzliche Höhe hilft bei hohen Packstücken. Messen Sie die Ware für die Beladung samt Palette.",
-  ],
-  "20-stopowy-kontener-typu-high-cube-z-otwartym-bokiem-kolor-antracytowo-szary": [
-    "Z bocznych drzwi sięgniesz do materiałów w kilku miejscach. Sprawdź wolny otwór i miejsce na skrzydła.",
-    "Über die Seitentüren erreichen Sie Material an mehreren Stellen. Prüfen Sie Öffnung und Schwenkraum.",
-  ],
-  "kontener-20-stopowy-ral-5010-20ft-u-ywany": [
-    "Używana opcja do magazynowania. Przed zakupem obejrzyj podłogę, uszczelki i zdjęcia konkretnego egzemplarza.",
-    "Eine gebrauchte Option zur Lagerung. Prüfen Sie Boden, Dichtungen und Fotos der konkreten Einheit.",
-  ],
-  "kontener-20-stopowy-ral-5013-20ft-nowy": [
-    "Do zapasów obsługiwanych od przodu. Przy regularnym wydawaniu towaru wyznacz stałą strefę przy wejściu.",
-    "Für Bestände, die von der Stirnseite aus entnommen werden. Planen Sie für häufig benötigte Ware eine Zone am Eingang.",
-  ],
-  "kontener-20-stopowy-ral-7016-20ft-nowy": [
-    "Do składowania wyposażenia przy warsztacie. Zostaw przed drzwiami miejsce na ich pełne otwarcie i załadunek.",
-    "Für die Lagerung von Ausrüstung an der Werkstatt. Halten Sie vor dem Container Platz zum Öffnen und Beladen frei.",
-  ],
-  "kontenery-typu-high-cube-o-d-ugo-ci-20-st-p-ral-7042-20ft-nowy": [
-    "Do skrzyń i lekkich towarów o większej objętości. Sprawdź, czy wysokość drzwi odpowiada wymiarom ładunku.",
-    "Für sperrige Kisten und leichte Güter mit viel Volumen. Vergleichen Sie die Höhe der Ware mit der lichten Türhöhe.",
-  ],
-  "10-fus-high-cube-container": [
-    "Biały wariant High Cube. Przed wyborem potwierdź długość, szerokość i wymiary drzwi, żeby zaplanować miejsce ustawienia.",
-    "Weiße High-Cube-Ausführung. Lassen Sie Länge, Breite und Türmaße bestätigen, bevor Sie den Stellplatz einplanen.",
-  ],
-  "10-fus-container": [
-    "Kompaktowa opcja na narzędzia i sprzęt sezonowy. Oprócz miejsca na kontener zaplanuj dojście od strony drzwi.",
-    "Eine kompakte Option für Werkzeuge und Saisonausrüstung. Planen Sie am Stellplatz auch den Zugang auf der Türseite ein.",
-  ],
-  "40-stopowy-kontener-high-cube-w-kolorze-niebieskim": [
-    "Długi wariant do zapasów i większych partii materiału. Sprawdź miejsce na manewr samochodu i dojście wzdłuż regałów.",
-    "Die lange Ausführung bietet Platz für größere Bestände. Prüfen Sie die Rangierfläche und den Zugang entlang der Regale.",
-  ],
-  "kontenery-typu-high-cube-o-d-ugo-ci-20-st-p-ral-5010-20ft-nowy": [
-    "Do przechowywania wyższych przedmiotów bez zajmowania miejsca przez dłuższy kontener. Sprawdź prześwit drzwi.",
-    "Für hohe Gegenstände bei begrenzter Stellplatzlänge. Prüfen Sie die Höhe der Türöffnung vor der Auswahl.",
-  ],
 };
 
 const guidance = {
@@ -92,19 +36,32 @@ const localized = (values, lang) => values?.[lang === "de" ? 1 : 0];
 const isHighCubeOpenSide = (product) => product.slug_pl === "20-stopowy-kontener-typu-high-cube-z-otwartym-bokiem-kolor-antracytowo-szary";
 
 function productType(product, lang) {
-  return isHighCubeOpenSide(product) ? "High Cube Open Side" : localized(types[product.container_type], lang);
+  return product.container_type === "open_side" && isHighCubeOpenSide(product) ? "High Cube Open Side" : localized(types[product.container_type], lang);
 }
 
 function productSize(product) {
-  if (product.size_needs_verification || product.slug_pl === "10-fus-high-cube-container") return null;
+  if (product.size_needs_verification) return null;
   return String(product.size ?? "").match(/^(\d+)\s*ft$/i)?.[1] || null;
 }
 
+function reviewedOffer(product) {
+  const offer = offerCopy[product.slug_pl];
+  if (!offer || product.is_demo || Boolean(offer.disputed) !== Boolean(product.size_needs_verification)) return null;
+  if (offer.size && offer.size !== product.size) return null;
+  if (offer.type !== product.container_type) return null;
+  if (offer.condition && offer.condition !== product.condition) return null;
+  if (offer.ral && offer.ral !== product.color_ral) return null;
+  return offer;
+}
+
 export function productEditorialTitle(product, lang) {
+  const copy = reviewedOffer(product)?.[lang];
+  if (copy) return copy.title;
   const de = lang === "de";
   const size = productSize(product);
   const type = productType(product, lang);
   if (!type) {
+    if (product.size_needs_verification) return de ? "Container mit ungeklärten Maßen" : "Kontener o wymiarach do potwierdzenia";
     return (product[`name_${lang}`] || product.name_pl || "")
       .replace(/\p{Dash_Punctuation}/gu, " ")
       .replace(/\s+/g, " ")
@@ -113,11 +70,10 @@ export function productEditorialTitle(product, lang) {
   const condition = product.condition === "new"
     ? de ? "neu" : "nowy"
     : product.condition === "used" ? de ? "gebraucht" : "używany" : null;
-  const greyListing = product.slug_pl === "20-fu-high-cube-container-verkehrsgrau";
-  const color = greyListing ? (de ? "Verkehrsgrau A (RAL 7042)" : "szary drogowy A (RAL 7042)") : product.color_ral;
+  const color = product.color_ral;
   const modelParts = de
     ? [size ? `${size} Fuß` : null, type, "Container"]
-    : [greyListing ? "Kontener magazynowy" : "Kontener", type, size ? `${size} stóp` : null];
+    : ["Kontener", type, size ? `${size} stóp` : null];
   const model = modelParts.filter(Boolean).join(" ");
   return [model, condition, color].filter(Boolean).join(", ");
 }
@@ -137,8 +93,9 @@ export function productEditorial(product, lang) {
   const de = lang === "de";
   const title = productEditorialTitle(product, lang);
   const size = productSize(product);
-  const sizeNeedsVerification = product.size_needs_verification || product.slug_pl === "10-fus-high-cube-container";
-  const use = localized(offerUses[product.slug_pl], lang);
+  const sizeNeedsVerification = Boolean(product.size_needs_verification);
+  const offer = reviewedOffer(product);
+  const copy = offer?.[lang];
   const familyGuidance = localized(guidance[product.container_type], lang);
   const familyGuide = { standard: "size", high_cube: "height", open_side: "openSide" }[product.container_type];
   const marking = (product.specs || []).find((spec) => spec.label_pl === "Certyfikaty")?.value;
@@ -147,13 +104,19 @@ export function productEditorial(product, lang) {
     : product.condition === "used" ? (de ? "Gebraucht" : "Używany") : null;
   const sizeLabel = size ? `${size} ${de ? "Fuß" : "stóp"}` : null;
   const widthVerification = (product.specs || []).some((spec) => spec.label_pl === "Szerokość zewnętrzna" && suspectedWidth(spec.value));
-  const summary = use || (de
+  const summary = copy?.summary || (de
     ? "Prüfen Sie Maße, Türöffnung und Zustand der gewählten Variante für Ihren Stellplatz."
     : "Sprawdź wymiary, otwór drzwiowy i stan wybranego wariantu pod kątem miejsca ustawienia.");
   return {
     title,
     summary,
-    description: [title + ".", summary].join(" "),
+    seoTitle: copy?.seoTitle || title,
+    metaDescription: copy?.metaDescription || [title + ".", summary].join(" "),
+    detail: copy?.detail,
+    question: copy?.question,
+    answer: copy?.answer,
+    comparisonSlug: offer?.comparisonSlug,
+    description: copy ? [summary, copy.detail].join(" ") : [title + ".", summary].join(" "),
     size: size ? `${size}ft` : null,
     sizeLabel,
     sizeNeedsVerification,
@@ -161,7 +124,7 @@ export function productEditorial(product, lang) {
     condition,
     color,
     type: productType(product, lang),
-    hasEditorial: Boolean(use),
+    hasEditorial: Boolean(copy),
     familyGuidance,
     familyGuide,
     marking,

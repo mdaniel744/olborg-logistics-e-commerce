@@ -15,6 +15,7 @@ import { useLang } from "@/lib/i18n";
 import { useProducts } from "@/lib/useSettings";
 import { useCart } from "@/lib/CartContext";
 import { pathFor, productPath } from "@/lib/routes";
+import { productEditorialTitle } from "@/lib/productEditorial";
 
 const QUOTE_DRAFT_KEY = "olborg_quote_draft_v3";
 const NO_COLOR = "__not_specified__";
@@ -61,9 +62,9 @@ export default function QuotePage() {
           .map((variant) => ({
             ...variant,
             product_id: variant.id || product.id,
-            product_name_pl: variant.name_pl || product.name_pl,
-            product_name_de: variant.name_de || product.name_de,
-            size: variant.size || product.size || "",
+            product_name_pl: productEditorialTitle(variant, "pl"),
+            product_name_de: productEditorialTitle(variant, "de"),
+            size: variant.size_needs_verification ? "" : variant.size || product.size || "",
             containerType: variant.container_type || product.container_type || "",
             colorKey: variant.color || NO_COLOR,
           }))

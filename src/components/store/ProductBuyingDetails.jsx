@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
-import { pathFor } from "@/lib/routes";
-import { productGuidePath } from "@/lib/productEditorial";
+import { pathFor, productPath } from "@/lib/routes";
+import { productEditorialTitle, productGuidePath } from "@/lib/productEditorial";
 
 const linkStyle = "inline-flex min-h-10 items-center gap-1.5 font-semibold text-[#795207] underline decoration-[#C7A449] underline-offset-4 hover:decoration-current";
 
-export default function ProductBuyingDetails({ product, editorial, lang, quoteHref }) {
+export default function ProductBuyingDetails({ product, editorial, lang, quoteHref, comparison }) {
   const de = lang === "de";
-  const { familyGuidance, familyGuide, sizeNeedsVerification, marking } = editorial;
+  const { question, answer, familyGuidance, familyGuide, sizeNeedsVerification, marking } = editorial;
   const used = product.condition === "used";
   const cargoQuestion = de ? "Welche Nutzlast und Transportfreigabe gelten?" : "Jaka ładowność i dopuszczenie do przewozu obowiązują?";
   const cargoAnswer = de
@@ -20,7 +20,7 @@ export default function ProductBuyingDetails({ product, editorial, lang, quoteHr
           {de ? "Fragen zu dieser Ausführung" : "Pytania o ten wariant"}
         </h2>
         <div className="mt-4 divide-y divide-[#D7DADF] border-y border-[#D7DADF]">
-          {sizeNeedsVerification && (
+          {sizeNeedsVerification && !question && (
             <BuyerQuestion title={de ? "Welche Stellfläche braucht dieser Container?" : "Ile miejsca potrzeba na ten kontener?"}>
               <p>{de
                 ? "Die Größenangaben im Katalog sind widersprüchlich. Lassen Sie sich vor der Bestellung Außenmaße, Innenmaße und lichte Türöffnung für diese Ausführung bestätigen."
@@ -28,34 +28,41 @@ export default function ProductBuyingDetails({ product, editorial, lang, quoteHr
               <Link className={linkStyle} href={quoteHref}>{de ? "Maße für diese Ausführung anfragen" : "Zapytaj o wymiary tego wariantu"}</Link>
             </BuyerQuestion>
           )}
-          {familyGuidance && (
-            <BuyerQuestion title={familyGuidance[0]}>
-              <p>{familyGuidance[1]}</p>
-              <Link className={linkStyle} href={productGuidePath(familyGuide, lang)}>
+          {(question || familyGuidance) && (
+            <BuyerQuestion title={question || familyGuidance[0]}>
+              <p>{answer || familyGuidance?.[1]}</p>
+              {sizeNeedsVerification && question && <Link className={linkStyle} href={quoteHref}>{de ? "Maße für diese Ausführung anfragen" : "Zapytaj o wymiary tego wariantu"}</Link>}
+              {familyGuide && <Link className={linkStyle} href={productGuidePath(familyGuide, lang)}>
                 {product.container_type === "open_side" ? (de ? "Seitentüren vergleichen" : "Porównaj warianty drzwi bocznych")
                   : product.container_type === "high_cube" ? (de ? "Standard und High Cube vergleichen" : "Porównaj Standard i High Cube")
                   : (de ? "Stellfläche, Innenmaße und Türen messen" : "Sprawdź miejsce ustawienia, wymiary wnętrza i drzwi")}
-              </Link>
+              </Link>}
             </BuyerQuestion>
           )}
-          {used && (
+          {used && !question && (
             <BuyerQuestion title={de ? "Was sollte ich bei dieser gebrauchten Ausführung prüfen?" : "Co sprawdzić w tym używanym kontenerze?"}>
               <p>{de
                 ? "Bitten Sie um aktuelle Fotos der Einheit. Achten Sie auf Boden, Türfunktion, Dichtungen und mögliche Reparaturen."
                 : "Poproś o aktualne zdjęcia egzemplarza. Zwróć uwagę na podłogę, działanie drzwi, uszczelki i ewentualne naprawy."}</p>
-              {marking === "WWT" && <p>{de
-                ? "Die Katalogangabe WWT bezeichnet Wind- und Wasserdichtheit. Für den Transport sind die Zulassung und aktuelle Prüfung der Einheit gesondert zu prüfen."
-                : "Oznaczenie katalogowe WWT dotyczy szczelności na wiatr i wodę. Dopuszczenie do transportu i aktualne badanie egzemplarza sprawdź osobno."}</p>}
               <Link href={productGuidePath("condition", lang)} className={linkStyle}>{de ? "Gebrauchte Container beurteilen" : "Jak ocenić stan używanego kontenera"}</Link>
             </BuyerQuestion>
           )}
           <BuyerQuestion title={cargoQuestion}>
             <p>{cargoAnswer}</p>
+            {used && marking === "WWT" && <p>{de
+              ? "Die Katalogangabe WWT bezeichnet Wind- und Wasserdichtheit. Für den Transport sind die Zulassung und aktuelle Prüfung der Einheit gesondert zu prüfen."
+              : "Oznaczenie katalogowe WWT dotyczy szczelności na wiatr i wodę. Dopuszczenie do transportu i aktualne badanie egzemplarza sprawdź osobno."}</p>}
             <Link href={productGuidePath("weight", lang)} className={linkStyle}>{de ? "Leergewicht, Nutzlast und Gesamtmasse einordnen" : "Sprawdź, czym różnią się masa własna, ładowność i masa całkowita"}</Link>
           </BuyerQuestion>
         </div>
       </div>
       <aside className="self-start border border-[#D7DADF] bg-[#F7F8F9] p-5 sm:p-6" aria-labelledby="product-buying-delivery">
+        {comparison && (
+          <div className="mb-4 border-b border-[#D7DADF] pb-4">
+            <h2 className="font-semibold text-[#1A1C1E]">{de ? "Ausführungen vergleichen" : "Porównaj warianty"}</h2>
+            <Link className={linkStyle} href={productPath(comparison, lang)}>{productEditorialTitle(comparison, lang)}</Link>
+          </div>
+        )}
         <h2 id="product-buying-delivery" className="font-semibold text-[#1A1C1E]">{de ? "Stellplatz und Anlieferung planen" : "Zaplanuj miejsce i dostawę"}</h2>
         <p className="mt-2 text-sm leading-6 text-[#4B5157]">{de
           ? "Prüfen Sie die Zufahrt, Rangierfläche und Tragfähigkeit des Untergrunds. Stimmen Sie besondere Entlade- oder Aufstellwünsche vorab ab."

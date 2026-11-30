@@ -169,27 +169,11 @@ export default function ProductInfoTabs({ product, editorial }) {
   );
 }
 
-const useNotes = {
-  standard: [
-    "Przy dostępie od krótszego boku trzymaj najczęściej używane rzeczy bliżej drzwi. Jeżeli cały bok ma służyć do odbioru towaru, porównaj układ z wersją Open Side.",
-    "Bei Zugang über die Stirnseite lagern Sie häufig benötigte Gegenstände nahe den Türen. Soll die gesamte Längsseite zur Entnahme dienen, vergleichen Sie die Bauart mit Open Side.",
-  ],
-  high_cube: [
-    "Wersja High Cube daje więcej miejsca w pionie. Do wymiarów ładunku dolicz paletę, podstawę lub opakowanie. Sprawdź też prześwit na trasie dostawy, zwłaszcza pod bramą, okapem i przewodami.",
-    "Die High-Cube-Bauart bietet mehr Platz nach oben. Rechnen Sie Palette, Unterbau und Verpackung zur Ladehöhe hinzu. Prüfen Sie außerdem die freie Höhe entlang der Zufahrt, etwa unter Toren, Vordächern oder Leitungen.",
-  ],
-  open_side: [
-    "Boczny dostęp pomaga przy długich elementach i towarze grupowanym według miejsca w kontenerze. Zdjęcia pokazują układ drzwi, a przed zakupem warto ustalić szerokość wolnego otworu przy potrzebnym ustawieniu skrzydeł.",
-    "Der seitliche Zugang erleichtert die Entnahme von langen Teilen oder zonenweise gelagerter Ware. Die Fotos zeigen die Türanordnung. Lassen Sie sich die lichte Öffnung für die benötigte Flügelstellung bestätigen.",
-  ],
-};
-
 function ProductOverview({ product, editorial, lang }) {
   const de = lang === "de";
-  const note = useNotes[product.container_type]?.[de ? 1 : 0];
   return (
     <div className="max-w-3xl space-y-5 text-sm leading-7 text-[#4B5157] sm:text-base">
-      {note && <p>{note}</p>}
+      <p>{editorial.detail}</p>
       <section>
         <h3 className="font-bold text-[#1A1C1E]">{de ? "Boden und Lagerklima" : "Podłoga i warunki magazynowania"}</h3>
         <p className="mt-1">{de
@@ -204,8 +188,11 @@ function ProductOverview({ product, editorial, lang }) {
         <p className="mt-1">{product.condition === "used"
           ? de ? "Prüfen Sie die laufenden Türteile, Dichtungen und den Boden der Einheit. Mögliche Gebrauchsspuren beurteilen Sie anhand aktueller Fotos und der Angaben zum konkreten Container."
             : "Sprawdź ruchome elementy drzwi, uszczelki i podłogę. Ewentualne ślady użytkowania oceń na podstawie aktualnych zdjęć i opisu konkretnego egzemplarza."
-          : de ? "Diese Ausführung ist als neu gelistet. Falls Sie eine Einheit mit bestätigter One-Trip-Historie benötigen, fragen Sie vor der Bestellung nach den Angaben zum konkreten Container."
-            : "Ten wariant jest sprzedawany jako nowy. Jeżeli potrzebujesz egzemplarza z potwierdzoną historią One Trip, zapytaj o dane konkretnej sztuki przed zamówieniem."}</p>
+          : product.condition === "new"
+            ? de ? "Diese Ausführung ist als neu gelistet. Falls Sie eine Einheit mit bestätigter One-Trip-Historie benötigen, fragen Sie vor der Bestellung nach den Angaben zum konkreten Container."
+              : "Ten wariant jest sprzedawany jako nowy. Jeżeli potrzebujesz egzemplarza z potwierdzoną historią One Trip, zapytaj o dane konkretnej sztuki przed zamówieniem."
+            : de ? "Fordern Sie vor der Bestellung aktuelle Fotos und Angaben zum Zustand der konkreten Einheit an."
+              : "Przed zamówieniem poproś o aktualne zdjęcia i opis stanu konkretnego egzemplarza."}</p>
         <Link href={productGuidePath("condition", lang)} className="mt-2 inline-block font-semibold text-[#795207] underline underline-offset-4">
           {de ? "Neu, One Trip und gebraucht vergleichen" : "Porównaj stan nowy, One Trip i używany"}
         </Link>

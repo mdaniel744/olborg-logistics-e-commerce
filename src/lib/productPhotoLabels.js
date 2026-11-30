@@ -24,6 +24,101 @@ const views = {
   sidePartial: ["Częściowo otwarte drzwi boczne", "Teilweise geöffnete Seitentüren"],
 };
 
+const descriptions = {
+  a: [
+    "Z tego narożnika widać, przy której ścianie trzeba zaplanować miejsce na otwarcie drzwi.",
+    "Von dieser Ecke aus erkennen Sie, an welcher Stirnseite Platz zum Öffnen der Türen nötig ist.",
+  ],
+  b: [
+    "Drugie ujęcie strony drzwiowej pozwala obejrzeć narożnik i bok niewidoczny na pierwszym zdjęciu.",
+    "Die zweite Ansicht der Türseite zeigt die Ecke und die Seitenwand aus der anderen Richtung.",
+  ],
+  rb: [
+    "W tym ujęciu można obejrzeć połączenie bocznej ściany z tyłem kontenera.",
+    "Diese Ansicht zeigt, wie die Seitenwand an die Rückseite anschließt.",
+  ],
+  lb: [
+    "Drugi tylny narożnik uzupełnia widok zewnętrznych ścian od strony przeciwnej do drzwi.",
+    "An der zweiten hinteren Ecke sehen Sie die Außenwände auf der von den Türen abgewandten Seite.",
+  ],
+  side: [
+    "Widok z boku ułatwia porównanie powierzchni i profilu ściany na całej jej widocznej długości.",
+    "Die Seitenansicht zeigt die Oberfläche und das Profil der Wand über die sichtbare Länge.",
+  ],
+  otherSide: [
+    "Porównaj obie strony kontenera, jeśli jedna z nich ma pozostać widoczna po ustawieniu.",
+    "Vergleichen Sie beide Außenwände, wenn eine Seite am späteren Stellplatz sichtbar bleibt.",
+  ],
+  closed: [
+    "Na zamkniętych skrzydłach widać położenie prętów ryglujących od strony załadunku.",
+    "An den geschlossenen Türflügeln sehen Sie die Lage der Verriegelungsstangen auf der Ladeseite.",
+  ],
+  back: [
+    "To widok od strony przeciwnej do załadunku. Pozwala obejrzeć tylną ścianę przed wyborem miejsca ustawienia.",
+    "Sie sehen die Rückwand gegenüber der Ladeöffnung und können ihre Ausrichtung am Stellplatz planen.",
+  ],
+  open: [
+    "Otwarte skrzydła pokazują, którędy wnosi się towar i gdzie przed wejściem trzeba zostawić wolne miejsce.",
+    "Die offenen Türflügel zeigen den Ladezugang und den Platz, der vor dem Eingang frei bleiben muss.",
+  ],
+  portal: [
+    "Próg i podłoga są widoczne w jednym ujęciu. Przy wjeździe wózkiem warto potwierdzić wysokość progu.",
+    "Schwelle und Boden sind gemeinsam zu sehen. Für die Einfahrt mit einem Rollwagen ist die gemessene Schwellenhöhe relevant.",
+  ],
+  inward: [
+    "Widok od wejścia ułatwia zaplanowanie przejścia między składowanymi rzeczami aż do tylnej ściany.",
+    "Der Blick vom Eingang hilft bei der Planung eines freien Gangs bis zur Rückwand.",
+  ],
+  outward: [
+    "Widok od środka pokazuje drogę do wyjścia przy rozładunku rzeczy składowanych w głębi.",
+    "Von innen sehen Sie den Weg zum Ausgang, wenn Sie weiter hinten gelagerte Gegenstände ausladen.",
+  ],
+  ol: [
+    "Przy wyjściu widać styk podłogi ze ścianą. To dobre miejsce do obejrzenia przed wyborem egzemplarza.",
+    "Am Ausgang ist der Übergang zwischen Boden und Innenwand zu sehen. Diese Stelle lässt sich vor der Auswahl einer Einheit gezielt prüfen.",
+  ],
+  or: [
+    "To ujęcie uzupełnia oględziny strefy wejścia o przeciwną ścianę od wewnątrz.",
+    "Diese Aufnahme ergänzt die Ansicht des Eingangs um die gegenüberliegende Innenwand.",
+  ],
+  wl: [
+    "Profil ściany warto uwzględnić przy planowaniu ustawienia regału wzdłuż boku kontenera.",
+    "Das Wandprofil ist bei der Aufstellung eines Regals entlang der Innenwand zu berücksichtigen.",
+  ],
+  wr: [
+    "Porównaj profil drugiej ściany, jeśli regały mają stanąć po obu stronach przejścia.",
+    "Vergleichen Sie das Profil der zweiten Innenwand, wenn beidseits des Gangs Regale stehen sollen.",
+  ],
+  il: [
+    "Zdjęcie pokazuje, jak podłoga dochodzi do ściany w narożniku wnętrza.",
+    "Die Aufnahme zeigt den Bodenanschluss an die Wand in der Innenecke.",
+  ],
+  ir: [
+    "Drugi narożnik pozwala obejrzeć podłogę i jej styk ze ścianą po przeciwnej stronie.",
+    "In der gegenüberliegenden Innenecke sehen Sie den Boden und seinen Anschluss an die Wand.",
+  ],
+  floor: [
+    "Widok wzdłuż podłogi pomaga ocenić jej widoczną powierzchnię na drodze od wejścia w głąb kontenera.",
+    "Entlang des Ladewegs vom Eingang nach hinten lässt sich die sichtbare Bodenoberfläche betrachten.",
+  ],
+  sideAngle: [
+    "Widok z narożnika pokazuje, w którą stronę otwierają się boczne skrzydła i gdzie zaplanować dojście.",
+    "Die Eckansicht zeigt die Öffnungsrichtung der Seitentüren und hilft, den Zugang am Stellplatz zu planen.",
+  ],
+  sideClosed: [
+    "Na zamkniętym boku widać podział na skrzydła oraz położenie rygli.",
+    "An der geschlossenen Seite erkennen Sie die Aufteilung der Türflügel und die Lage der Verriegelungen.",
+  ],
+  sideOpen: [
+    "Przy otwartym boku można zobaczyć dostęp do wnętrza wzdłuż ściany. Dla konkretnego ładunku potwierdź światło otworu.",
+    "Bei geöffneter Seite ist der Zugang entlang der Wand zu sehen. Für ein bestimmtes Ladegut zählt die gemessene Öffnungsweite.",
+  ],
+  sidePartial: [
+    "Częściowe otwarcie pokazuje dostęp do wybranego fragmentu wnętrza od strony bocznej.",
+    "Die teilweise geöffneten Seitentüren zeigen den Zugang zu einem einzelnen Bereich des Innenraums.",
+  ],
+};
+
 // Audited against the linked catalog photographs. Key by asset rather than
 // position so reordering a gallery cannot put a description on the wrong photo.
 const viewByFilename = {
@@ -186,11 +281,18 @@ const viewByFilename = {
   "0a389478-bc74-4685-b336-fcea69f42f26.jpg": "lb",
 };
 
-export function productPhotoLabel(src, index, productName, lang) {
+export function productPhotoMetadata(src, index, productName, lang) {
   const file = src.split(/[?#]/, 1)[0].split("/").at(-1);
-  const description = views[viewByFilename[file]]?.[lang === "de" ? 1 : 0];
-  if (description) return `${description} – ${productName}`;
-  return lang === "de"
-    ? `Produktfoto ${index + 1} – ${productName}`
-    : `Zdjęcie produktu ${index + 1} – ${productName}`;
+  const view = viewByFilename[file];
+  const locale = lang === "de" ? 1 : 0;
+  const label = views[view]?.[locale] || (lang === "de" ? `Produktfoto ${index + 1}` : `Zdjęcie produktu ${index + 1}`);
+  return {
+    title: `${productName} | ${label}`,
+    alt: `${label} – ${productName}`,
+    description: descriptions[view]?.[locale] || "",
+  };
+}
+
+export function productPhotoLabel(src, index, productName, lang) {
+  return productPhotoMetadata(src, index, productName, lang).alt;
 }

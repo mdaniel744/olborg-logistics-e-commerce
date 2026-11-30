@@ -156,10 +156,10 @@ export async function generateMetadata({ params, searchParams }) {
   if (route.type === "redirect" || route.type === "legacyProduct") return {};
   if (route.type === "product") {
     const { language: lang, product } = route;
-    const { title, summary } = productEditorial(product, lang);
+    const { title, seoTitle, metaDescription } = productEditorial(product, lang);
     const indexable = !product.is_demo && !product.size_needs_verification && product.merchant_languages?.[lang] !== false;
     return localizedMetadata({
-      lang, title, description: summary, canonical: productPath(product, lang),
+      lang, title: seoTitle, description: metaDescription, canonical: productPath(product, lang),
       languages: indexable ? productLanguagePaths(product) : undefined,
       image: product.featured_image, imageAlt: title, indexable,
     });

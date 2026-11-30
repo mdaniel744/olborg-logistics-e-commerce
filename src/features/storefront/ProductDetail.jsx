@@ -125,6 +125,10 @@ export default function ProductDetail({ slug, initialProducts }) {
 
   const price = product.active !== false ? variantGross(product, settings, market) : null;
   const editorial = productEditorial(product, lang);
+  const comparison = editorial.comparisonSlug && products.find((item) =>
+    item.slug_pl === editorial.comparisonSlug && item.id !== product.id && item.active !== false &&
+    !item.is_demo && !item.size_needs_verification && item[`slug_${lang}`] && item.merchant_languages?.[lang] !== false
+  );
   const breadcrumb = productBreadcrumbs(product, lang, { title: editorial.title, size: editorial.size });
   const typeCategory = product.container_type && CATEGORY_LANDINGS.find(({ filter }) => filter.type === product.container_type);
   const gallery = [...new Set([product.featured_image, ...(product.gallery || [])].filter(Boolean))];
@@ -374,7 +378,7 @@ export default function ProductDetail({ slug, initialProducts }) {
       </div>
 
       <ProductInfoTabs product={product} editorial={editorial} />
-      <ProductBuyingDetails product={product} editorial={editorial} lang={lang} quoteHref={quoteHref} />
+      <ProductBuyingDetails product={product} editorial={editorial} lang={lang} quoteHref={quoteHref} comparison={comparison} />
 
       {related.length > 0 && (
         <section className="mt-16">

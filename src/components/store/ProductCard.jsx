@@ -34,8 +34,7 @@ export default function ProductCard({ product, eager = false, returnTo, onOpen, 
     event.preventDefault();
     router.push(`${baseHref}?${new URLSearchParams({ returnTo })}`);
   }
-  const name = product[`name_${lang}`] || product.name_pl;
-  const selectedName = productEditorialTitle(representative, lang) || name;
+  const selectedName = productEditorialTitle(representative, lang) || productEditorialTitle(product, lang);
   const images = [...new Set([representative.featured_image, ...(representative.gallery || [])].filter(Boolean))].slice(0, CARD_PREVIEW_PHOTOS);
   const priceVaries = priced.at(-1)?.value.gross > price?.gross;
   const availability = representative.active === false ? "outOfStock" : representative.availability === "in_stock" ? "inStock" : representative.availability === "on_request" ? "onRequest" : "outOfStock";
