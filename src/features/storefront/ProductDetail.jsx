@@ -162,6 +162,7 @@ export default function ProductDetail({ slug, initialProducts }) {
       variant_label_de: [variantType, product.condition && `Zustand: ${product.condition === "new" ? "Neu" : "Gebraucht"}`, colorDe && `Farbe: ${colorDe}`].filter(Boolean).join(" · "),
       price_pln_net: product.price_pln_net,
       price_eur_net: product.price_eur_net,
+      market_quotes: product.market_quotes,
       size: product.size,
       container_type: product.container_type,
       image,

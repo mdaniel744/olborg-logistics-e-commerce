@@ -3,11 +3,11 @@ import { getProducts } from "@/lib/supabaseCatalog";
 import { STORE_ID } from "@/lib/supabaseClient";
 import { submitDashboardOrder } from "@/lib/dashboardCheckout";
 import { calculateDelivery } from "@/server/delivery";
-import { computeVatTreatment, round2 } from "@/server/pricing";
+import { computeVatTreatment } from "@/server/pricing";
 import { saveSubmission } from "@/server/submission-store";
 import { checkVat, parseVatId } from "@/server/vies";
 import { checkoutReadiness } from "@/lib/checkoutReadiness";
-import { calculateOrderTotals } from "@/lib/orderTotals";
+import { calculateLineTotals } from "@/lib/orderTotals";
 import { reviewedTotalsMatch, sanitizeAddress, sanitizeCustomerForType, validateOrderDetails, validateOrderPayloadShape } from "@/server/orderValidation";
 
 export const runtime = "nodejs";
@@ -72,6 +72,7 @@ export async function POST(request) {
         variant_label: text(raw.variant_label, 200),
         quantity,
         unit_price_net: unitNet,
+        market_quote: product.market_quotes?.[market],
         image: product.featured_image || "",
       });
       deliveryItems.push({ size: product.size, quantity });
@@ -112,11 +113,11 @@ export async function POST(request) {
       vatValid: vatValidation.valid,
       deliveryCountry: market,
     });
-    const itemsNet = round2(items.reduce((sum, item) => sum + item.unit_price_net * item.quantity, 0));
     const deliveryCharge = delivery.quoteRequired ? 0 : delivery.customerCharge;
-    const totals = calculateOrderTotals({ itemsNet, deliveryCharge, vatRate: treatment.rate });
+    const totals = calculateLineTotals(items, deliveryCharge, treatment.rate);
     if (!totals) return Response.json({ error: "order_submission_failed" }, { status: 500 });
     const {
+      items_net: itemsNet,
       items_gross: itemsGross,
       delivery_net: deliveryNet,
       net_subtotal: netSubtotal,
@@ -140,6 +141,7 @@ export async function POST(request) {
         cart_updates: items.map((item) => ({
           product_id: item.product_id,
           unit_price_net: item.unit_price_net,
+          market_quote: item.market_quote,
         })),
       }, { status: 409 });
     }
@@ -154,9 +156,8 @@ export async function POST(request) {
     };
 
     // The dashboard endpoint has no fields for company/VAT-ID/NIP or a PO reference, so
-    // fold those identity details into the note rather than silently drop them. The dashboard
-    // currently rejects explicit shippingAmount values, so the same note also retains a human-
-    // readable audit trail of the server-authoritative charge accepted by the customer.
+    // fold those identity details into the note. Ecom King calculates delivery on its
+    // server. Record the full amount the customer accepted for reconciliation.
     const businessLines = [
       customerType === "business" ? `Contact: ${text(customer.name, 150)}` : null,
       customerType === "business" ? text(customer.company, 200) && `Firma: ${text(customer.company, 200)}` : null,
@@ -166,7 +167,7 @@ export async function POST(request) {
       `Flat shipping (${delivery.method}): ${deliveryCharge.toFixed(2)} ${currency} customer charge / ${deliveryNet.toFixed(2)} net`,
       `VAT: ${treatment.rate}% / ${vatAmount.toFixed(2)} ${currency}`,
       `Checkout total: ${grossTotal.toFixed(2)} ${currency} gross`,
-      `Process order and issue invoice including the above totals. Payment by bank transfer after invoice; no online payment collected.`,
+      `Process order and issue invoice for the checkout total, which already includes delivery. Payment by bank transfer after invoice; no online payment collected.`,
       `Customer correspondence language: ${language}`,
       text(body.delivery_instructions, 2000) && `Delivery instructions: ${text(body.delivery_instructions, 2000)}`,
       `Storefront submission: ${idempotencyKey}`,

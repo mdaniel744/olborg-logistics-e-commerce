@@ -53,6 +53,9 @@ export async function fetchMarketPrices(storeId, locale, productIds) {
       // which already handles B2B zero-rating that this endpoint has no concept of.
       net: mp.includesVat ? mp.netPrice : mp.price,
       saleNet: mp.includesVat ? mp.netSalePrice : mp.salePrice,
+      gross: mp.includesVat ? mp.price : null,
+      saleGross: mp.includesVat ? mp.salePrice : null,
+      rate: mp.vatRate,
       currency: mp.currency,
     });
   }

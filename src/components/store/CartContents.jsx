@@ -11,7 +11,7 @@ import { checkoutReadiness } from "@/lib/checkoutReadiness";
 import { flatRateDelivery } from "@/lib/deliveryClient";
 import { formatMoney, round2 } from "@/lib/format";
 import { useLang } from "@/lib/i18n";
-import { calculateOrderTotals } from "@/lib/orderTotals";
+import { calculateLineTotals, grossUnitPrice } from "@/lib/orderTotals";
 import { pathFor, productPath } from "@/lib/routes";
 import { useProductRows, useSettings } from "@/lib/useSettings";
 import { cn } from "@/lib/utils";
@@ -116,14 +116,17 @@ function useCartReview() {
     const unavailable = !isLoading && !catalogUnknown && (
       !product || product.is_demo || product.active === false || product.status !== "active" || product.availability !== "in_stock"
     );
-    return { item, product, unitNet: Number.isFinite(unitNet) && unitNet > 0 ? unitNet : null, unavailable };
+    return {
+      item, product, unavailable, quantity: item.quantity,
+      unit_price_net: Number.isFinite(unitNet) && unitNet > 0 ? unitNet : null,
+      market_quote: product?.market_quotes?.[market],
+    };
   });
-  const pricesKnown = !isLoading && !catalogUnknown && lines.every((line) => line.unitNet !== null);
-  const itemsNet = pricesKnown ? round2(lines.reduce((total, { item, unitNet }) => total + item.quantity * unitNet, 0)) : null;
+  const pricesKnown = !isLoading && !catalogUnknown && lines.every((line) => line.unit_price_net !== null);
   const delivery = flatRateDelivery(DELIVERY_ZONES, market);
   const readiness = checkoutReadiness({ delivery, settings, market, lang });
   const deliveryCharge = readiness.deliveryKnown ? delivery.customerCharge : null;
-  const totals = pricesKnown && readiness.deliveryKnown ? calculateOrderTotals({ itemsNet, deliveryCharge, vatRate: rate }) : null;
+  const totals = pricesKnown && readiness.deliveryKnown ? calculateLineTotals(lines, deliveryCharge, rate) : null;
   const unavailable = lines.some((line) => line.unavailable);
   const tooMany = items.length > 20;
 
@@ -133,15 +136,15 @@ function useCartReview() {
 function CartLine({ line, rate, compact, onNavigate }) {
   const { lang, currency, t } = useLang();
   const { updateQuantity, removeItem } = useCart();
-  const { item, product, unitNet, unavailable } = line;
+  const { item, product, unavailable } = line;
   const copy = labels[lang];
   const itemKey = cartItemKey(item);
   const name = itemName(product || item, lang);
   const details = itemDetails(item, lang);
   const to = product?.[`slug_${lang}`] ? productPath(product, lang) : null;
   const image = product?.featured_image || item.image;
-  const unitGross = unitNet === null ? null : round2(unitNet * (1 + rate / 100));
-  const lineGross = unitNet === null ? null : round2(item.quantity * unitNet * (1 + rate / 100));
+  const unitGross = grossUnitPrice(line.unit_price_net, rate, line.market_quote);
+  const lineGross = unitGross === null ? null : round2(item.quantity * unitGross);
 
   return (
     <li className={cn("grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-lg border border-[#D7DADF] bg-white p-3", !compact && "sm:gap-4 sm:p-4")}>

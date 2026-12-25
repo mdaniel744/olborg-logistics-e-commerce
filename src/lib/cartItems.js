@@ -16,8 +16,10 @@ export function applyCartPriceUpdates(items, updates, market) {
   return items.map((item) => {
     const update = byId.get(item.product_id);
     if (!update || !Number.isFinite(update.unit_price_net)) return item;
-    return market === "DE"
-      ? { ...item, price_eur_net: update.unit_price_net }
-      : { ...item, price_pln_net: update.unit_price_net };
+    const next = { ...item, [market === "DE" ? "price_eur_net" : "price_pln_net"]: update.unit_price_net };
+    if (item.market_quotes || update.market_quote) {
+      next.market_quotes = { ...item.market_quotes, [market]: update.market_quote };
+    }
+    return next;
   });
 }

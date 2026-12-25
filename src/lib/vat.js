@@ -1,4 +1,4 @@
-import { round2 } from "@/lib/format";
+import { grossUnitPrice } from "./orderTotals.js";
 
 // Frontend mirror of the centralized VAT engine (authoritative copy runs server-side).
 export function computeVatTreatment(settings, ctx) {
@@ -20,10 +20,6 @@ export function computeVatTreatment(settings, ctx) {
   return { rate: destinationVat ? deRate : plRate, treatment: "de_consumer" };
 }
 
-export function grossFromNet(net, ratePercent) {
-  return round2(net * (1 + ratePercent / 100));
-}
-
 // Consumer gross price for a variant in the current market
 export function variantGross(variant, settings, market) {
   const net = market === "DE" ? variant.price_eur_net : variant.price_pln_net;
@@ -34,7 +30,7 @@ export function variantGross(variant, settings, market) {
     vatValid: false,
     deliveryCountry: market,
   });
-  return { net, rate, gross: grossFromNet(net, rate) };
+  return { net, rate, gross: grossUnitPrice(net, rate, variant.market_quotes?.[market]) };
 }
 
 export function vatLabel(lang, rate, treatment, settings) {

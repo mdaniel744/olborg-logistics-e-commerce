@@ -1,7 +1,7 @@
 import { productPath } from "./routes.js";
 import { productEditorial } from "./productEditorial.js";
 import { imageUrl, productImageUrls } from "./seoMedia.js";
-import { grossFromNet } from "../server/pricing.js";
+import { grossUnitPrice } from "./orderTotals.js";
 
 export const plainText = (value) => String(value || "")
   .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
@@ -57,7 +57,7 @@ export function merchantItem(product, { lang, origin, vatRate }) {
       offerTextTag("description", description.slice(0, 5000), editorial.hasEditorial) +
       tag("link", new URL(productPath(product, lang), origin).href) + tag("image_link", image) +
       additionalImages.map((url) => tag("additional_image_link", url)).join("") +
-      tag("price", `${grossFromNet(net, vatRate).toFixed(2)} ${lang === "de" ? "EUR" : "PLN"}`) +
+      tag("price", `${grossUnitPrice(net, vatRate, product.market_quotes?.[lang.toUpperCase()]).toFixed(2)} ${lang === "de" ? "EUR" : "PLN"}`) +
       tag("availability", product.availability) + tag("condition", product.condition) +
       tag("color", color) + tag("size", product.size) +
       tag("brand", product.brand) + tag("gtin", gtin) + tag("mpn", product.mpn) +

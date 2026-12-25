@@ -19,7 +19,7 @@ import { pathFor } from "@/lib/routes";
 import VatIdField from "@/components/store/VatIdField";
 import { DELIVERY_ZONES } from "@/data/catalog";
 import { checkoutReadiness } from "@/lib/checkoutReadiness";
-import { calculateOrderTotals } from "@/lib/orderTotals";
+import { calculateLineTotals, grossUnitPrice } from "@/lib/orderTotals";
 import { rememberOrder } from "@/lib/orderConfirmation";
 
 function Field({ id, label, required, ...props }) {
@@ -85,14 +85,16 @@ export default function Checkout() {
     return !product || product.is_demo || product.active === false || product.status !== "active" || product.availability !== "in_stock";
   });
   const productsAvailable = !checkingProducts && unavailableItems.length === 0;
-  const unitNet = (item) => {
+  const lines = items.map((item) => {
     const reviewed = reviewedPrices[`${market}:${item.product_id}`];
-    if (Number.isFinite(reviewed)) return reviewed;
-    const current = products.find((product) => product.id === item.product_id);
-    return market === "DE" ? (current || item).price_eur_net : (current || item).price_pln_net;
-  };
-  const pricesKnown = items.every((item) => Number.isFinite(unitNet(item)) && unitNet(item) > 0);
-  const itemsNet = pricesKnown ? round2(items.reduce((s, i) => s + unitNet(i) * i.quantity, 0)) : null;
+    if (reviewed) return { ...reviewed, quantity: item.quantity };
+    const current = products.find((product) => product.id === item.product_id) || item;
+    return {
+      quantity: item.quantity,
+      unit_price_net: market === "DE" ? current.price_eur_net : current.price_pln_net,
+      market_quote: current.market_quotes?.[market],
+    };
+  });
   const { rate, treatment } = computeVatTreatment(settings, {
     market,
     customerType,
@@ -100,7 +102,9 @@ export default function Checkout() {
     deliveryCountry: market,
   });
   const deliveryCharge = delivery && !delivery.quoteRequired ? delivery.customerCharge : 0;
-  const totals = pricesKnown ? calculateOrderTotals({ itemsNet, deliveryCharge, vatRate: rate }) : null;
+  const totals = calculateLineTotals(lines, deliveryCharge, rate);
+  const pricesKnown = Boolean(totals);
+  const itemsNet = totals?.items_net ?? null;
   const itemsGross = totals?.items_gross ?? null;
   const deliveryNet = totals?.delivery_net ?? 0;
   const vatAmount = totals?.vat_amount ?? null;
@@ -164,7 +168,7 @@ export default function Checkout() {
           applyPriceUpdates(data.cart_updates, market);
           setReviewedPrices((current) => ({
             ...current,
-            ...Object.fromEntries(data.cart_updates.map((item) => [`${market}:${item.product_id}`, item.unit_price_net])),
+            ...Object.fromEntries(data.cart_updates.map((item) => [`${market}:${item.product_id}`, item])),
           }));
           setVatResult({ valid: data.totals?.vat_rate === 0, vat_id: vatId });
         }
@@ -288,13 +292,13 @@ export default function Checkout() {
             <Link href={pathFor("cart", lang)} className="text-sm underline text-[#6B7075]">{t("checkout.editCart")}</Link>
           </div>
           <ul className="space-y-4 text-sm mb-5">
-            {items.map((i) => (
+            {items.map((i, index) => (
               <li key={cartItemKey(i)} className="flex justify-between gap-2">
                 <span className="text-[#3A3E42] min-w-0">
                   {i.quantity} × {lang === "de" ? i.name_de : i.name_pl}
                   {(lang === "de" ? i.variant_label_de : i.variant_label_pl) && <span className="block text-xs text-[#6B7075] mt-1">{lang === "de" ? i.variant_label_de : i.variant_label_pl}</span>}
                 </span>
-                <span className="font-mono shrink-0">{formatMoney(Number.isFinite(unitNet(i)) ? round2(unitNet(i) * i.quantity * (1 + rate / 100)) : null, currency)}</span>
+                <span className="font-mono shrink-0">{formatMoney(pricesKnown ? round2(grossUnitPrice(lines[index].unit_price_net, rate, lines[index].market_quote) * i.quantity) : null, currency)}</span>
               </li>
             ))}
           </ul>

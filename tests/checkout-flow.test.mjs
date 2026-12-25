@@ -82,6 +82,34 @@ test("checkout sends orders for invoicing in both countries and both languages",
         }
       }
     }
+    await t.test("a regular-price cart is repriced to the active sale before invoicing", async () => {
+      for (const [market, regular, sale, gross] of [["DE", 1980, 1860, 2743.4], ["PL", 8760.11, 8229.2, 11501.91]]) {
+        const field = market === "DE" ? "price_eur_net" : "price_pln_net";
+        const body = orderBody(market, market.toLowerCase());
+        const { currency, delivery_charge, vat_rate } = body.reviewed_totals;
+        body.reviewed_totals = { currency, ...calculateOrderTotals({ itemsNet: regular, deliveryCharge: delivery_charge, vatRate: vat_rate }) };
+        const original = product[field];
+        product[field] = sale;
+        product.market_quotes = { [market]: { net: sale, rate: vat_rate, gross: market === "PL" ? 10121.91 : 2213.4 } };
+        try {
+          const before = state.calls.length;
+          const changed = await send(body);
+          assert.equal(changed.status, 409);
+          assert.equal(state.calls.length, before);
+          const update = await changed.json();
+          assert.equal(update.cart_updates[0].unit_price_net, sale);
+          assert.deepEqual(update.cart_updates[0].market_quote, product.market_quotes[market]);
+          assert.equal(update.totals.gross_total, gross);
+          body.reviewed_totals = update.totals;
+          const accepted = await send(body);
+          assert.equal(accepted.status, 200);
+          assert.equal((await accepted.json()).totals.items_net, sale);
+        } finally {
+          product[field] = original;
+          delete product.market_quotes;
+        }
+      }
+    });
     await t.test("price changes stop submission and return the updated summary", async () => {
       const body = orderBody("PL", "de");
       body.reviewed_totals.gross_total -= 1;

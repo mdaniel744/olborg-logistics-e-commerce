@@ -85,6 +85,21 @@ const TECHNICAL_ATTRIBUTE_LABELS = {
   "maksymalna masa calkowita": { pl: "Maksymalna masa całkowita", de: "Zulässiges Gesamtgewicht" },
   podloga: { pl: "Podłoga", de: "Boden" },
   material: { pl: "Materiał", de: "Material" },
+  floor: { pl: "Podłoga", de: "Boden" },
+  weight: { pl: "Masa własna", de: "Leergewicht" },
+  eigengewicht: { pl: "Masa własna", de: "Leergewicht" },
+  "insgesamt (leergewicht)": { pl: "Masa własna", de: "Leergewicht" },
+  payload: { pl: "Ładowność", de: "Nutzlast" },
+  "outer width": { pl: "Szerokość zewnętrzna", de: "Außenbreite" },
+  "outer length": { pl: "Długość zewnętrzna", de: "Außenlänge" },
+  "outer height": { pl: "Wysokość zewnętrzna", de: "Außenhöhe" },
+  "container type": { pl: "Rodzaj kontenera", de: "Containertyp" },
+};
+
+const TECHNICAL_VALUES = {
+  marinesperrholz: { pl: "Sklejka morska", de: "Marinesperrholz" },
+  "corten-stahl": { pl: "Stal Corten", de: "Cortenstahl" },
+  doppeltur: { pl: "Drzwi dwuskrzydłowe", de: "Doppeltür" },
 };
 
 function normalizedAttributeKey(value) {
@@ -119,21 +134,30 @@ function technicalSpecifications(attributes, translatedAttributes) {
 
   return Object.entries(attributes).flatMap(([sourceLabel, sourceValue]) => {
     const normalizedLabel = normalizedAttributeKey(sourceLabel);
-    const value = displayAttributeValue(sourceValue);
+    let value = displayAttributeValue(sourceValue);
     if (!value || NON_TECHNICAL_ATTRIBUTES.has(normalizedLabel)) return [];
 
     const knownLabel = TECHNICAL_ATTRIBUTE_LABELS[normalizedLabel];
+    // The importer uses both comma and dot thousands separators for container masses.
+    if (knownLabel?.pl === "Masa własna" || knownLabel?.pl === "Ładowność") {
+      value = value.replace(/^([~≈]?\s*\d{1,2})[.,](\d{3})\s*kg$/i, "$1 $2 kg");
+    }
+    if (normalizedLabel === "container type" && /\bHC\b/i.test(attributes.Size) && value === "Standard") {
+      value = "High Cube";
+    }
     const translatedEntry = translatedEntries.find(([label]) => {
       const translatedKey = normalizedAttributeKey(label);
       return translatedKey === normalizedLabel || translatedKey === normalizedAttributeKey(knownLabel?.de);
     });
     const translatedValue = displayAttributeValue(translatedEntry?.[1]);
+    const localized = TECHNICAL_VALUES[normalizedAttributeKey(value)];
 
     return [{
       label_pl: knownLabel?.pl || sourceLabel,
       label_de: knownLabel?.de || (translatedEntry?.[0] !== sourceLabel ? translatedEntry?.[0] : sourceLabel),
       value,
-      value_de: translatedValue || value,
+      value_pl: localized?.pl || value,
+      value_de: translatedValue || localized?.de || value,
     }];
   });
 }
@@ -280,12 +304,31 @@ async function fetchTranslations(productIds) {
   return data;
 }
 
+// Ecom King sends regular and promotional prices separately. Both the storefront
+// and the order route consume the same net amount before applying customer VAT.
+function effectiveNet(regular, sale) {
+  return Number.isFinite(sale) && sale > 0 && sale < regular ? sale : regular;
+}
+
+function applyMarketPrice(product, market, price) {
+  const currency = market === "PL" ? "PLN" : "EUR";
+  if (price?.currency !== currency || !Number.isFinite(price.net)) return;
+  const net = effectiveNet(price.net, price.saleNet);
+  const gross = net < price.net ? price.saleGross : price.gross;
+  product[market === "PL" ? "price_pln_net" : "price_eur_net"] = net;
+  if (Number.isFinite(gross) && gross > 0 && Number.isFinite(price.rate)) {
+    product.market_quotes ??= {};
+    product.market_quotes[market] = { net, gross, rate: price.rate };
+  }
+}
+
 function normalize(row, translationsByEntity) {
   const de = translationsByEntity.get(row.id) || {};
   const translatedAttributes = parseTranslatedAttributes(de.attributes) || {};
   const condition = row.condition || STAN_TO_CONDITION[row.attributes?.Stan] || null;
   const color = normalizeColor(row.attributes, de.attributes);
-  const dimensions = listingSize(row.attributes?.Rozmiar, [row.name, de.name]);
+  const dimensions = listingSize(row.attributes?.Rozmiar || row.attributes?.Size, [row.name, de.name]);
+  const sourceNet = effectiveNet(row.price, row.sale_price);
   // Keep this listing on the quote path until the actual dimensions agree.
   const availability =
     row.stock_quantity > 0 && !dimensions.size_needs_verification ? "in_stock" : row.status === "active" ? "on_request" : "out_of_stock";
@@ -305,8 +348,8 @@ function normalize(row, translationsByEntity) {
     // Single price + currency per row by design (Ecom King: dual-currency deferred, not a
     // gap) — EUR-market visitors correctly fall through to "on request" rather than a
     // guessed conversion when a row is priced in PLN only.
-    price_pln_net: row.currency === "PLN" ? row.price : null,
-    price_eur_net: row.currency === "EUR" ? row.price : null,
+    price_pln_net: row.currency === "PLN" ? sourceNet : null,
+    price_eur_net: row.currency === "EUR" ? sourceNet : null,
     availability,
     active: row.status === "active",
     status: row.status,
@@ -319,7 +362,7 @@ function normalize(row, translationsByEntity) {
     identifier_exists: row.identifier_exists,
     merchant_languages: {
       pl: Boolean(row.name && (row.short_description || row.description)),
-      de: Boolean(de.name && de.description && de.slug && (!row.short_description || de.short_description)),
+      de: Boolean(de.name && de.description && (de.slug || row.slug) && (!row.short_description || de.short_description)),
     },
     featured: Boolean(row.is_featured),
     featured_image: row.images?.[0] || null,
@@ -377,10 +420,8 @@ export async function getProducts({ strict = false } = {}) {
     fetchMarketPrices(STORE_ID, "de", productIds),
   ]);
   for (const product of products) {
-    const pl = plPrices.get(product.id);
-    const de = dePrices.get(product.id);
-    if (pl && pl.currency === "PLN") product.price_pln_net = pl.net;
-    if (de && de.currency === "EUR") product.price_eur_net = de.net;
+    applyMarketPrice(product, "PL", plPrices.get(product.id));
+    applyMarketPrice(product, "DE", dePrices.get(product.id));
   }
 
   return products;
